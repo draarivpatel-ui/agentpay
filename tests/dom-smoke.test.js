@@ -39,7 +39,7 @@ test('DOM Smoke 04: OpenGraph and Twitter meta tags are complete', () => {
 
 test('DOM Smoke 05: inline SVG favicon and theme-color meta exist in <head>', () => {
   assert.match(indexHtml, /<meta\s+name="theme-color"\s+content="#060b10">/);
-  assert.match(indexHtml, /<link\s+rel="icon"\s+href="data:image\/svg\+xml,/);
+  assert.match(indexHtml, /<link\s+rel="icon"\s+type="image\/svg\+xml"\s+href="data:image\/svg\+xml,/);
 });
 
 test('DOM Smoke 06: index.html contains exactly one <h1> element', () => {
