@@ -115,17 +115,41 @@ export function normalizeProposal(input) {
   if (typeof input.merchant !== 'string' || input.merchant.trim() === '') {
     throw new TypeError('Proposal Merchant Is Required');
   }
+  if (typeof input.category !== 'string' || input.category.trim() === '') {
+    throw new TypeError('Proposal Category Is Required');
+  }
   if (!isPositiveNumber(input.amount)) {
     throw new TypeError('Proposal Amount Must Be A Positive Number');
   }
-  if (!isFiniteNumber(input.ts)) {
-    throw new TypeError('Proposal Timestamp Must Be A Finite Number');
+  if (!isFiniteNumber(input.ts) || !Number.isFinite(new Date(input.ts).getTime())) {
+    throw new TypeError('Proposal Timestamp Must Be A Valid Date');
   }
   const tier = input.tier === undefined ? 'guest' : input.tier;
   if (!TIERS.includes(tier)) {
     throw new RangeError('Proposal Tier Must Be Guest, Standard, Verified, Or Premium');
   }
   return input;
+}
+
+// Money is compared in whole cents so decimal inputs like 0.1 + 0.2 + 0.3 do
+// not false trigger a strict inequality against a cap that should pass exactly.
+export function toCents(value) {
+  return Math.round(Number(value) * 100);
+}
+
+// A policy store can hold several policies whose names slugify to the same id.
+// Pick the first free suffix so ids stay unique and card actions hit exactly
+// one policy.
+export function uniquePolicyId(existing, baseId) {
+  const ids = new Set((Array.isArray(existing) ? existing : []).map((p) => p && p.id));
+  const base = String(baseId || 'policy');
+  let id = base;
+  let n = 2;
+  while (ids.has(id)) {
+    id = base + '-' + n;
+    n += 1;
+  }
+  return id;
 }
 
 function sameName(a, b) {
@@ -148,6 +172,9 @@ export function velocityFor(history, proposal, windowMinutes) {
   if (!isIntAtLeast(windowMinutes, 1)) {
     throw new RangeError('Window Minutes Must Be An Integer Of At Least One');
   }
+  if (!proposal || !isFiniteNumber(proposal.ts)) {
+    throw new TypeError('Proposal Timestamp Must Be A Finite Number');
+  }
   const cutoff = proposal.ts - windowMinutes * MINUTE_MS;
   let count = 0;
   let spend = 0;
@@ -158,7 +185,7 @@ export function velocityFor(history, proposal, windowMinutes) {
     if (typeof entry.merchant !== 'string') continue;
     if (!sameName(entry.merchant, proposal.merchant)) continue;
     count += 1;
-    spend += isFiniteNumber(entry.amount) ? entry.amount : 0;
+    spend += isFiniteNumber(entry.amount) ? Math.max(0, entry.amount) : 0;
   }
   return { windowMinutes, count, spend, cutoff };
 }
@@ -177,6 +204,7 @@ function formatUsd(value) {
 // without a policy should never be silent.
 export function evaluatePolicies(policies, proposal, history = []) {
   const checked = normalizeProposal(proposal);
+  const tier = checked.tier === undefined ? 'guest' : checked.tier;
   const list = Array.isArray(policies) ? policies : [];
   const matching = [];
   const hits = [];
@@ -190,22 +218,22 @@ export function evaluatePolicies(policies, proposal, history = []) {
     matching.push(policy);
     if (policy.windowMinutes > widestWindow) widestWindow = policy.windowMinutes;
 
-    if (checked.amount > policy.maxAmount) {
+    if (toCents(checked.amount) > toCents(policy.maxAmount)) {
       hits.push(hitFor(policy, 'ceiling', 'Amount ' + formatUsd(checked.amount) + ' Exceeds The ' + formatUsd(policy.maxAmount) + ' Ceiling'));
     }
     const velocity = velocityFor(history, checked, policy.windowMinutes);
     if (velocity.count >= policy.maxTxPerWindow) {
       hits.push(hitFor(policy, 'velocity.count', 'Velocity Cap Reached In The ' + policy.windowMinutes + ' Minute Window (' + velocity.count + ' Prior, Limit ' + policy.maxTxPerWindow + ')'));
     }
-    if (policy.maxSpendPerWindow !== null && velocity.spend + checked.amount > policy.maxSpendPerWindow) {
+    if (policy.maxSpendPerWindow !== null && toCents(velocity.spend) + toCents(checked.amount) > toCents(policy.maxSpendPerWindow)) {
       hits.push(hitFor(policy, 'velocity.spend', 'Window Spend ' + formatUsd(velocity.spend + checked.amount) + ' Exceeds The ' + formatUsd(policy.maxSpendPerWindow) + ' Cap'));
     }
     const hour = new Date(checked.ts).getUTCHours();
     if (hour < policy.allowedHours[0] || hour >= policy.allowedHours[1]) {
       hits.push(hitFor(policy, 'hours', 'Hour ' + hour + ' UTC Is Outside The Allowed Window ' + policy.allowedHours[0] + ' To ' + policy.allowedHours[1]));
     }
-    if (TIER_RANK[checked.tier] < TIER_RANK[policy.trustTierMin]) {
-      hits.push(hitFor(policy, 'tier', 'Trust Tier ' + checked.tier + ' Is Below The Required ' + policy.trustTierMin));
+    if (TIER_RANK[tier] < TIER_RANK[policy.trustTierMin]) {
+      hits.push(hitFor(policy, 'tier', 'Trust Tier ' + tier + ' Is Below The Required ' + policy.trustTierMin));
     }
   }
 
@@ -263,10 +291,10 @@ export function riskScore(proposal, evaluation) {
   const policyDecision = evaluation ? evaluation.decision : 'review';
   if (policyDecision === 'blocked') {
     decision = 'blocked';
-  } else if (policyDecision === 'review') {
-    decision = 'review';
-  } else {
+  } else if (policyDecision === 'approved') {
     decision = score < REVIEW_THRESHOLD ? 'review' : 'approved';
+  } else {
+    decision = 'review';
   }
 
   return {

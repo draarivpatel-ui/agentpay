@@ -3,9 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizePolicy,
+  normalizeProposal,
   merchantMatches,
   categoryMatches,
-  evaluatePolicies
+  evaluatePolicies,
+  riskScore,
+  uniquePolicyId,
+  toCents
 } from '../js/engine.js';
 
 const T0 = Date.UTC(2026, 9, 23, 12, 0, 0);
@@ -176,4 +180,59 @@ test('the window spend cap fires when prior spend plus amount exceeds it', () =>
   const r = evaluatePolicies(policies, proposal({ amount: 30 }), history);
   assert.equal(r.decision, 'review');
   assert.equal(r.hits[0].rule, 'velocity.spend');
+});
+
+test('a proposal without a tier is held to the guest floor', () => {
+  const policies = [{ name: 'Gate', maxAmount: 1000, action: 'review', trustTierMin: 'verified' }];
+  const bare = proposal();
+  delete bare.tier;
+  const r = evaluatePolicies(policies, bare, []);
+  assert.equal(r.decision, 'review');
+  assert.equal(r.hits[0].rule, 'tier');
+});
+
+test('normalizeProposal requires a real category and a valid date', () => {
+  assert.throws(() => normalizeProposal(proposal({ category: '' })), /Proposal Category Is Required/);
+  assert.throws(() => normalizeProposal(proposal({ category: 42 })), /Proposal Category Is Required/);
+  assert.throws(() => normalizeProposal(proposal({ ts: 1e20 })), /Proposal Timestamp Must Be A Valid Date/);
+  assert.throws(() => normalizeProposal(proposal({ ts: -8.64e15 - 1 })), /Proposal Timestamp Must Be A Valid Date/);
+});
+
+test('an out of range timestamp cannot slip past the hours rule', () => {
+  const policies = [{ name: 'Hours', maxAmount: 1000, action: 'block', allowedHours: [0, 6] }];
+  assert.throws(() => evaluatePolicies(policies, proposal({ ts: 1e20 }), []), /Proposal Timestamp Must Be A Valid Date/);
+});
+
+test('riskScore fails closed on malformed evaluations', () => {
+  const p = proposal();
+  for (const bad of [{}, { decision: 'bogus' }, { decision: 'BLOCKED' }, { decision: 'approvedish' }]) {
+    assert.equal(riskScore(p, bad).decision, 'review', JSON.stringify(bad));
+  }
+  assert.equal(riskScore(p, null).decision, 'review');
+  assert.equal(riskScore(p, undefined).decision, 'review');
+});
+
+test('money boundaries compare in cents, not raw floats', () => {
+  const penny = [{ name: 'C', maxAmount: 0.3, action: 'block' }];
+  const exact = evaluatePolicies(penny, proposal({ amount: 0.1 + 0.2 }), []);
+  assert.equal(exact.hits.some((h) => h.rule === 'ceiling'), false);
+  const over = evaluatePolicies(penny, proposal({ amount: 0.31 }), []);
+  assert.equal(over.hits[0].rule, 'ceiling');
+
+  const spend = [{ name: 'S', maxAmount: 1000, maxSpendPerWindow: 0.6, action: 'block' }];
+  const history = [
+    { merchant: 'Circuit Lane', amount: 0.1, ts: T0 - 5 * MIN },
+    { merchant: 'Circuit Lane', amount: 0.2, ts: T0 - 10 * MIN }
+  ];
+  const atCap = evaluatePolicies(spend, proposal({ amount: 0.3 }), history);
+  assert.equal(atCap.hits.some((h) => h.rule === 'velocity.spend'), false);
+  const overCap = evaluatePolicies(spend, proposal({ amount: 0.31 }), history);
+  assert.equal(overCap.hits[0].rule, 'velocity.spend');
+});
+
+test('uniquePolicyId keeps colliding slugs distinct', () => {
+  const existing = [{ id: 'foo' }, { id: 'foo-2' }];
+  assert.equal(uniquePolicyId(existing, 'foo'), 'foo-3');
+  assert.equal(uniquePolicyId(existing, 'bar'), 'bar');
+  assert.equal(toCents(0.1 + 0.2), 30);
 });

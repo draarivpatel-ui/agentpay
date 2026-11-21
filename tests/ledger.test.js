@@ -133,3 +133,9 @@ test('hashFor is deterministic and input sensitive', () => {
   assert.equal(hashFor('abc'), hashFor('abc'));
   assert.notEqual(hashFor('abc'), hashFor('abd'));
 });
+
+test('an entry carrying an injected extra field fails verification', () => {
+  const chain = append([], base());
+  const tampered = [{ ...chain[0], smuggled: 'extra' }];
+  assert.equal(verifyChain(tampered), false);
+});

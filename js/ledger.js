@@ -73,7 +73,11 @@ export function append(entries, entry) {
 
 // Recompute every hash and every link. Returns true only when the whole chain
 // is intact: sequence numbers run 1..n, each prevHash matches the previous
-// hash, and each stored hash matches the record contents.
+// hash, each stored hash matches the record contents, and no record carries
+// fields outside the canonical set (an injected field is tampering too).
+const CANONICAL_KEYS = new Set([
+  'seq', 'ts', 'actor', 'action', 'entity', 'before', 'after', 'prevHash', 'hash'
+]);
 export function verifyChain(entries) {
   if (!Array.isArray(entries)) return false;
   let prevHash = GENESIS;
@@ -83,6 +87,7 @@ export function verifyChain(entries) {
     if (e.seq !== i + 1) return false;
     if (e.prevHash !== prevHash) return false;
     if (e.hash !== hashFor(canonicalize(e))) return false;
+    if (Object.keys(e).some((key) => !CANONICAL_KEYS.has(key))) return false;
     prevHash = e.hash;
   }
   return true;

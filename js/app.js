@@ -7,13 +7,14 @@
 
 document.documentElement.classList.add('js');
 
-import { normalizePolicy, evaluatePolicies, riskScore, merchantMatches, categoryMatches } from './engine.js';
+import { normalizePolicy, uniquePolicyId, evaluatePolicies, riskScore, merchantMatches, categoryMatches } from './engine.js';
 import { append, verifyChain } from './ledger.js';
 import { runAgent, CATALOG } from './agent.js';
-import { createCheckout, isWired } from './checkout.js';
+import { createCheckout } from './checkout.js';
 import { defaultPolicies, seedTransactions, seedAudit } from './data.js';
 import { esc, fmtMoney, fmtTs, statusTone, chipHtml, scoreBarHtml, hitsLabel, actionLabel } from './format.js';
 import { renderLedgerTable } from './table-fallback.js';
+import { verificationBundle } from './analytics.js';
 
 const LEDGER_COLUMNS = [
   { key: 'id', label: 'Tx Id', kind: 'text' },
@@ -395,14 +396,16 @@ function bindPolicyEvents() {
     const form = ev.target.closest('#add-policy');
     if (!form) return;
     ev.preventDefault();
-    submitAddPolicy(form);
+    submitAddPolicy();
   });
 }
 
-function submitAddPolicy(form) {
+function submitAddPolicy() {
   const errorEl = $('policy-error');
   errorEl.textContent = '';
   const spendRaw = $('pf-maxspend').value.trim();
+  const windowRaw = $('pf-window').value.trim();
+  const maxtxRaw = $('pf-maxtx').value.trim();
   const raw = {
     name: $('pf-name').value.trim(),
     merchant: $('pf-merchant').value.trim(),
@@ -410,15 +413,16 @@ function submitAddPolicy(form) {
     action: $('pf-action').value,
     trustTierMin: $('pf-tier').value,
     maxAmount: parseFloat($('pf-max').value),
-    windowMinutes: parseInt($('pf-window').value, 10),
-    maxTxPerWindow: parseInt($('pf-maxtx').value, 10),
+    windowMinutes: windowRaw === '' ? undefined : parseInt(windowRaw, 10),
+    maxTxPerWindow: maxtxRaw === '' ? undefined : parseInt(maxtxRaw, 10),
     maxSpendPerWindow: spendRaw === '' ? null : parseFloat(spendRaw)
   };
   try {
     const normalized = normalizePolicy(raw);
-    state.policies.push({ ...normalized });
-    addAudit('policy.created', 'policy:' + normalized.id, null, {
-      id: normalized.id,
+    const id = uniquePolicyId(state.policies, normalized.id);
+    state.policies.push({ ...normalized, id });
+    addAudit('policy.created', 'policy:' + id, null, {
+      id: id,
       name: normalized.name,
       action: normalized.action,
       maxAmount: normalized.maxAmount
@@ -760,6 +764,84 @@ function renderAudit() {
   )).join('');
 }
 
+// ---------- Verification telemetry ----------
+
+let verificationJSON = '';
+
+function renderVerification() {
+  const bundle = verificationBundle();
+  verificationJSON = JSON.stringify(bundle, null, 2);
+
+  const chips = $('verify-chips');
+  if (chips) {
+    chips.innerHTML = Object.entries(bundle.selfChecks).map(([name, ok]) =>
+      chipHtml(name + ': ' + (ok ? 'OK' : 'FAIL'), ok ? 'ok' : 'bad')).join('');
+  }
+
+  const readout = $('verify-readout');
+  if (readout) {
+    const pairs = [
+      ['Policy cases checked', String(bundle.policy.checked)],
+      ['Cases passing', String(bundle.policy.passing)],
+      ['Approved / Review / Blocked', bundle.policy.approved + ' / ' + bundle.policy.review + ' / ' + bundle.policy.blocked],
+      ['Velocity boundary cases', String(bundle.velocity.checked)],
+      ['Audit chain entries', String(bundle.ledger.entries)],
+      ['Tamper mutations detected', bundle.ledger.tamperRejected + ' / ' + bundle.ledger.tamperChecked],
+      ['Catalog merchants', String(bundle.agent.merchants)],
+      ['Decision matrix rows', String(bundle.decisions.checked)],
+      ['All checks pass', bundle.allChecksPass ? 'yes' : 'no']
+    ];
+    readout.innerHTML = pairs.map(([k, v]) =>
+      '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join('');
+  }
+
+  const table = $('verify-table');
+  if (table) {
+    const head = '<thead><tr><th scope="col">Tier</th><th scope="col">Amount</th><th scope="col">Decision</th><th scope="col">Score</th></tr></thead>';
+    const body = '<tbody>' + bundle.decisionRows.map((r) =>
+      '<tr><th scope="row">' + esc(r.tier) + '</th><td>' + esc(fmtMoney(r.amount)) +
+      '</td><td>' + esc(r.decision) + '</td><td>' + esc(String(r.score)) + '</td></tr>').join('') + '</tbody>';
+    table.innerHTML = '<caption class="sr-only">Decision matrix by trust tier and amount</caption>' + head + body;
+  }
+
+  const status = $('verify-status');
+  if (status) {
+    status.textContent = 'Verification bundle computed locally: ' +
+      (bundle.allChecksPass ? 'all self checks pass' : 'a check failed') +
+      '. No network request was made.';
+  }
+  return bundle;
+}
+
+function bindVerificationEvents() {
+  const run = $('verify-run');
+  if (run) run.addEventListener('click', renderVerification);
+  const copy = $('verify-copy');
+  if (copy) copy.addEventListener('click', () => {
+    if (!verificationJSON) renderVerification();
+    const status = $('verify-status');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(verificationJSON).then(
+        () => { if (status) status.textContent = 'Verification JSON copied to the clipboard.'; },
+        () => { if (status) status.textContent = 'Clipboard write failed. Use Download .json instead.'; }
+      );
+    } else if (status) {
+      status.textContent = 'Clipboard unavailable in this context. Use Download .json instead.';
+    }
+  });
+  const dl = $('verify-download');
+  if (dl) dl.addEventListener('click', () => {
+    if (!verificationJSON) renderVerification();
+    const blob = new Blob([verificationJSON], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'agentpay-verification.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  renderVerification();
+}
+
 // ---------- Init ----------
 
 function bindGlobalEvents() {
@@ -792,6 +874,7 @@ function init() {
   renderAudit();
   initLedger();
   bindGlobalEvents();
+  bindVerificationEvents();
   initReveals();
   initScrollspy();
 }

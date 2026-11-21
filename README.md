@@ -46,7 +46,10 @@ checks its work? The console answers it with four connected surfaces.
   sorting, text and status filters, and grouped sections with row counts and amount subtotals.
 - An append only audit trail with FNV 1a hash chaining, chain verification, and before and after
   state diffs per entry.
-- 77 tests (171 assertions) across 5 test files, all offline.
+- A Verification Telemetry section computing deterministic checks in the browser: an 800 case
+  policy invariant sweep, sliding window boundary proofs, an audit chain tamper test, seeded agent
+  determinism and an exhaustive decision matrix, with a JSON export.
+- 149 passing tests across 8 test files, all offline.
 
 ## How The Risk Engine Decides
 
@@ -105,8 +108,34 @@ the ledger automatically. Everything else works offline.
 Run the tests with Node 18 or newer (no install step, no network):
 
 ```
-node --test tests/
+npm test
 ```
+
+Which runs `node --test tests/`. 149 passing tests across 8 suites: engine, risk, velocity,
+ledger, agent and dom-smoke, plus `tests/analytics.test.js` (26 tests over the verification
+layer) and `tests/compliance.test.js` (10 tests locking the no-dash, no-model-attribution,
+no-private-detail and doc consistency rules).
+
+## Verification Telemetry
+
+`js/analytics.js` is a pure ES module over the engine, ledger and agent. It computes:
+
+- **Policy invariant sweep**: 800 combinations of merchant, category, trust tier, amount and
+  velocity count, checking determinism, score bounds and decision precedence.
+- **Velocity boundary proof**: seven cases proving the sliding window cutoff is exclusive, the
+  proposal timestamp is inclusive, and future, foreign and malformed entries are ignored.
+- **Ledger tamper proof**: build a real hash chained audit trail, then mutate nine separate
+  fields, including an injected extra field, and confirm `verifyChain` rejects every mutation.
+  It also proves `append` is pure.
+- **Agent determinism**: three seeded run sizes, identical on repeat, different across seeds,
+  with strictly increasing timestamps and a shaped proposal for every entry.
+- **Decision matrix**: sixteen tier and amount rows proving a policy verdict always wins over the
+  score and unmatched spend routes to review.
+
+`verificationBundle()` ties these into one reproducible JSON object with nine self checks.
+The Verification Telemetry section renders the bundle in the browser with a pass or fail chip per
+check, a readout, a decision matrix table, and copy and download controls. Nothing is computed
+off the page and no network request is made.
 
 ## Project Structure
 
@@ -126,13 +155,17 @@ agentpay/
     data.js               Synthetic seed policies, ledger rows and audit entries
     format.js             Shared formatting and escaped HTML helpers
     table-fallback.js     Built in ledger table for when the CDN is unreachable
-    app.js                State, rendering, event wiring, AG Grid bootstrap
+    analytics.js          Policy, velocity, ledger, agent and decision verification layer
+    app.js                State, rendering, event wiring, AG Grid bootstrap, telemetry
   tests/
     engine.test.js        Policy normalization and evaluation
     risk.test.js          Score determinism, thresholds, clamps, decision mapping
     velocity.test.js      Sliding window count and spend checks
     ledger.test.js        Immutable append, hash chain, verification, diffing
     agent.test.js         Seeded generation, shape, and limits
+    analytics.test.js     Verification layer (26 tests)
+    compliance.test.js    Repository compliance rules (10 tests)
+    dom-smoke.test.js     Markup, wiring and hygiene checks
 ```
 
 ## Design And Accessibility

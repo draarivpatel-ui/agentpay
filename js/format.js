@@ -15,7 +15,9 @@ export function esc(value) {
 }
 
 export function fmtMoney(value) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 'n/a';
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n + 0);
 }
 
 export function fmtTs(ts) {

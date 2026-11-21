@@ -104,3 +104,27 @@ test('the spend cap fires above the boundary and not at it', () => {
   assert.equal(overCap.decision, 'review');
   assert.equal(overCap.hits[0].rule, 'velocity.spend');
 });
+
+test('a float money sum exactly at the cap does not false trigger', () => {
+  const policies = [{ name: 'S', maxAmount: 1000, maxSpendPerWindow: 0.6, action: 'review' }];
+  const history = [entry('Circuit Lane', 0.1, T0 - 5 * MIN), entry('Circuit Lane', 0.2, T0 - 10 * MIN)];
+  const atCap = evaluatePolicies(policies, proposal({ amount: 0.3 }), history);
+  assert.equal(atCap.hits.some((h) => h.rule === 'velocity.spend'), false);
+});
+
+test('negative history amounts cannot subtract from window spend', () => {
+  const history = [
+    entry('Circuit Lane', -500, T0 - 5 * MIN),
+    entry('Circuit Lane', 100, T0 - 10 * MIN)
+  ];
+  const v = velocityFor(history, proposal(), 60);
+  assert.equal(v.count, 2);
+  assert.equal(v.spend, 100);
+});
+
+test('a proposal without a timestamp is rejected', () => {
+  assert.throws(
+    () => velocityFor([entry('Circuit Lane', 10, T0 - 5 * MIN)], { merchant: 'Circuit Lane' }, 60),
+    /Proposal Timestamp Must Be A Finite Number/
+  );
+});

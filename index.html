@@ -218,6 +218,30 @@
       <p class="chain-line" data-reveal><span id="audit-chain" class="chip ok">Chain Verified</span></p>
       <ol class="audit-list" id="audit-list"></ol>
     </section>
+
+    <section class="block shell" id="verification" aria-labelledby="verification-title">
+      <header class="block-head" data-reveal>
+        <h2 id="verification-title">Verification Telemetry</h2>
+        <p>
+          Deterministic checks computed in the browser over the whole synthetic catalog: an 800 case
+          policy invariant sweep, sliding window boundary proofs, an audit chain tamper test, seeded
+          agent determinism and an exhaustive decision matrix. Every figure is computed here.
+        </p>
+      </header>
+      <div class="verify-actions" data-reveal>
+        <button type="button" class="btn primary" id="verify-run">Run All Checks</button>
+        <button type="button" class="btn ghost" id="verify-copy">Copy Verification JSON</button>
+        <button type="button" class="btn ghost" id="verify-download">Download .json</button>
+      </div>
+      <div class="verify-chips" id="verify-chips" aria-live="polite"></div>
+      <dl class="verify-readout" id="verify-readout"></dl>
+      <div class="table-scroll">
+        <table class="verify-table" id="verify-table">
+          <caption class="sr-only">Decision matrix by trust tier and amount</caption>
+        </table>
+      </div>
+      <p class="grid-status" id="verify-status" aria-live="polite">Press Run All Checks to compute the verification bundle.</p>
+    </section>
   </main>
 
   <footer>
