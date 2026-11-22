@@ -49,7 +49,7 @@ test('DOM Smoke 06: index.html contains exactly one <h1> element', () => {
 
 test('DOM Smoke 07: heading hierarchy in index.html never skips levels', () => {
   const levels = [...indexHtml.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
-  assert.equal(levels.length, 9);
+  assert.equal(levels.length, 10);
   assert.equal(levels[0], 1);
   for (let i = 1; i < levels.length; i += 1) {
     assert.ok(
@@ -59,9 +59,9 @@ test('DOM Smoke 07: heading hierarchy in index.html never skips levels', () => {
   }
 });
 
-test('DOM Smoke 08: all 41 id attributes in index.html are unique', () => {
+test('DOM Smoke 08: all 64 id attributes in index.html are unique', () => {
   const ids = [...indexHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(ids.length, 41);
+  assert.equal(ids.length, 64);
   const uniqueIds = new Set(ids);
   assert.equal(uniqueIds.size, ids.length, 'Duplicate IDs found in index.html');
 });
@@ -91,7 +91,13 @@ test('DOM Smoke 12: all primary console and workbench section IDs exist in index
     'ledger', 'grid-status', 'ledger-view', 'grid-wrap',
     'audit', 'audit-chain', 'audit-list',
     'verification', 'verification-title', 'verify-run', 'verify-copy', 'verify-download',
-    'verify-chips', 'verify-readout', 'verify-table', 'verify-status'
+    'verify-chips', 'verify-readout', 'verify-table', 'verify-status',
+    'spend-lab', 'spend-lab-title', 'lab-policy', 'lab-attack', 'lab-bookmark',
+    'lab-blocked', 'lab-protected', 'lab-legit', 'lab-conserved',
+    'lab-timeline', 'lab-timeline-note', 'lab-attacks', 'lab-compare',
+    'lab-export-json', 'lab-export-csv', 'lab-export-md', 'lab-verify',
+    'lab-export-status', 'lab-digest',
+    'lab-selftest-run', 'lab-selftest-chips', 'lab-selftest-results', 'lab-selftest-status'
   ];
   const htmlIds = new Set([...indexHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
   for (const id of requiredIds) {

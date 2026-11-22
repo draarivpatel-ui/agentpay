@@ -1709,14 +1709,113 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
   background: var(--ink-1);
 }
 .verify-readout dt { color: var(--faint); font-size: 0.78rem; }
-.verify-readout dd { margin: 0; font-family: var(--mono); font-size: 0.84rem; color: var(--ink); }
+.verify-readout dd { margin: 0; font-family: var(--font-mono); font-size: 0.84rem; color: var(--text); }
 .verify-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .verify-table th, .verify-table td {
-  padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); color: var(--ink);
+  padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); color: var(--text);
 }
 .verify-table thead th { color: var(--faint); font-weight: 600; }
 .verify-table tbody th { font-weight: 500; }
-.verify-table td:nth-child(3) { font-family: var(--mono); }
+.verify-table td:nth-child(3) { font-family: var(--font-mono); }
 @media (max-width: 640px) {
   .verify-table th, .verify-table td { padding: 6px 8px; font-size: 0.76rem; }
+}
+
+/* ---------- Adversarial spend lab ---------- */
+
+.lab-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.lab-controls .field { min-width: 230px; }
+.lab-band { margin-bottom: 30px; }
+.lab-band .stat dd { font-size: 1.35rem; }
+.lab-band .stat dd.cons-ok { color: var(--ok); }
+.lab-band .stat dd.cons-bad { color: var(--bad); }
+
+.lab-figure {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ink-1);
+  padding: 18px 18px 10px;
+  margin-bottom: 30px;
+}
+.lab-timeline svg { display: block; width: 100%; height: auto; }
+.tl-grid { stroke: var(--grid-line); stroke-width: 1; }
+.tl-axis { fill: var(--faint); font-size: 11px; font-family: var(--font-mono); }
+.tl-line { fill: none; stroke-width: 2; }
+.tl-line.base { stroke: var(--bad); stroke-dasharray: 6 5; }
+.tl-line.guard { stroke: var(--ok); }
+.tl-ceiling { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.85; }
+.tl-ceiling-label { fill: var(--accent); font-size: 10.5px; font-family: var(--font-mono); }
+.tl-trigger { stroke: var(--warn); stroke-width: 1; opacity: 0.5; }
+.tl-trigger-label { fill: var(--warn); font-size: 9.5px; font-family: var(--font-mono); }
+.tl-block { fill: var(--warn); opacity: 0.9; }
+.tl-block.attack { fill: var(--bad); }
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-bottom: 30px;
+}
+.lab-panel { min-width: 0; }
+.lab-panel .panel-label { margin-bottom: 10px; }
+.lab-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.lab-table th,
+.lab-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  vertical-align: top;
+}
+.lab-table thead th { color: var(--faint); font-weight: 600; font-size: 0.74rem; }
+.lab-table tbody th { font-weight: 500; }
+.lab-table td.num { font-family: var(--font-mono); font-size: 0.78rem; white-space: nowrap; }
+.lab-table td.reasons { color: var(--muted); font-size: 0.76rem; }
+.lab-table tr.focus th,
+.lab-table tr.focus td { background: var(--accent-faint); }
+.lab-table .chip { font-size: 0.66rem; padding: 2px 7px; }
+
+.lab-export,
+.lab-selftest {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 20px;
+  margin-bottom: 30px;
+}
+.lab-export .panel-label,
+.lab-selftest .panel-label { margin-bottom: 12px; }
+.lab-digest {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--faint);
+  word-break: break-all;
+  margin-top: 8px;
+}
+.selftest-list { list-style: none; display: grid; gap: 8px; margin-bottom: 14px; }
+.selftest-item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--ok);
+  border-radius: var(--radius);
+  background: var(--ink-1);
+}
+.selftest-item.fail { border-left-color: var(--bad); }
+.selftest-item .st-name { font-weight: 600; font-size: 0.88rem; }
+.selftest-item .st-detail { color: var(--muted); font-size: 0.78rem; font-family: var(--font-mono); }
+
+@media (max-width: 900px) {
+  .lab-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .lab-controls .field { min-width: 100%; }
+  .lab-table th,
+  .lab-table td { padding: 6px 8px; font-size: 0.76rem; }
+  .lab-figure { padding: 12px 10px 6px; }
 }

@@ -15,6 +15,15 @@ import { defaultPolicies, seedTransactions, seedAudit } from './data.js';
 import { esc, fmtMoney, fmtTs, statusTone, chipHtml, scoreBarHtml, hitsLabel, actionLabel } from './format.js';
 import { renderLedgerTable } from './table-fallback.js';
 import { verificationBundle } from './analytics.js';
+import {
+  POLICIES, ATTACKS, evaluateLab, evaluateAll, combinedSeries,
+  centsUsd, minuteClock, DAY_MINUTES
+} from './spend-lab.js';
+import {
+  buildReport, reportJson, reportCsv, reportMarkdown,
+  sealText, verifySealedText, encodeBookmark, decodeBookmark, reasonLabel
+} from './report.js';
+import { runSelfTests } from './selftest.js';
 
 const LEDGER_COLUMNS = [
   { key: 'id', label: 'Tx Id', kind: 'text' },
@@ -842,6 +851,300 @@ function bindVerificationEvents() {
   renderVerification();
 }
 
+// ---------- Adversarial spend lab ----------
+
+// The lab is fully deterministic, so every policy evaluation is computed once
+// and cached. labAll is shared by the metric band, both tables, the timeline
+// and the export builders.
+let labAll = null;
+let labState = { policy: 'zero-drain', attack: 'all' };
+let labLastExport = null;
+
+function labCache() {
+  if (!labAll) labAll = evaluateAll();
+  return labAll;
+}
+
+function labSelected() {
+  return labCache().find((l) => l.policyId === labState.policy) || labCache()[0];
+}
+
+function attackTone(stopped) {
+  return stopped ? 'ok' : 'bad';
+}
+
+function renderLabControls() {
+  const sel = $('lab-policy');
+  if (sel && sel.options.length === 0) {
+    sel.innerHTML = POLICIES.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
+  }
+  if (sel) sel.value = labState.policy;
+  const atk = $('lab-attack');
+  if (atk && atk.options.length === 1) {
+    atk.innerHTML += ATTACKS.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>').join('');
+  }
+  if (atk) atk.value = labState.attack;
+}
+
+function renderLabMetrics() {
+  const lab = labSelected();
+  const blocked = $('lab-blocked');
+  if (blocked) blocked.textContent = lab.blockedAttacks + '/' + lab.attacksTotal;
+  const prot = $('lab-protected');
+  if (prot) prot.textContent = lab.capitalProtectedPct + '%';
+  const legit = $('lab-legit');
+  if (legit) legit.textContent = lab.legit.passRatePct + '%';
+  const cons = $('lab-conserved');
+  if (cons) {
+    cons.textContent = lab.conservation.exact ? 'Exact' : 'Broken';
+    cons.className = lab.conservation.exact ? 'cons-ok' : 'cons-bad';
+  }
+}
+
+// Cumulative approved spend over the 24 hour horizon as a step chart: the
+// unguarded baseline dashed against the selected policy solid, blocked
+// attempts as ticks and the daily ceiling as a guide line when one exists.
+function labTimelineSvg(base, guarded) {
+  const W = 960, H = 320, ML = 68, MR = 16, MT = 26, MB = 40;
+  const pw = W - ML - MR, ph = H - MT - MB;
+  const maxCents = Math.max(base.finalCents, guarded.finalCents, 1) * 1.06;
+  const x = (minute) => ML + (minute / DAY_MINUTES) * pw;
+  const y = (cents) => MT + ph - (cents / maxCents) * ph;
+
+  function stepPath(steps) {
+    let d = 'M' + x(0).toFixed(1) + ' ' + y(steps[0].cents).toFixed(1);
+    for (const s of steps) {
+      d += ' H' + x(s.minute).toFixed(1) + ' V' + y(s.cents).toFixed(1);
+    }
+    return d;
+  }
+
+  const policy = POLICIES.find((p) => p.id === guarded.policyId);
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Cumulative spend over 24 hours">';
+  svg += '<title>Cumulative approved spend over a 24 hour day, baseline versus ' + esc(policy.name) + '</title>';
+
+  for (let t = 0; t <= 6; t++) {
+    const minute = t * 240;
+    svg += '<line class="tl-grid" x1="' + x(minute) + '" y1="' + MT + '" x2="' + x(minute) + '" y2="' + (MT + ph) + '"></line>';
+    const label = t === 6 ? '24:00' : minuteClock(minute);
+    svg += '<text class="tl-axis" x="' + x(minute) + '" y="' + (MT + ph + 18) + '" text-anchor="middle">' + label + '</text>';
+  }
+  const yTicks = 4;
+  for (let i = 0; i <= yTicks; i++) {
+    const cents = Math.round((maxCents / yTicks) * i);
+    svg += '<line class="tl-grid h" x1="' + ML + '" y1="' + y(cents) + '" x2="' + (ML + pw) + '" y2="' + y(cents) + '"></line>';
+    svg += '<text class="tl-axis" x="' + (ML - 8) + '" y="' + (y(cents) + 4) + '" text-anchor="end">' + esc(centsUsd(cents)) + '</text>';
+  }
+
+  if (policy.dailyCeilingCents !== null) {
+    svg += '<line class="tl-ceiling" x1="' + ML + '" y1="' + y(policy.dailyCeilingCents) + '" x2="' + (ML + pw) + '" y2="' + y(policy.dailyCeilingCents) + '"></line>';
+    svg += '<text class="tl-ceiling-label" x="' + (ML + pw - 4) + '" y="' + (y(policy.dailyCeilingCents) - 6) + '" text-anchor="end">Daily Ceiling ' + esc(centsUsd(policy.dailyCeilingCents)) + '</text>';
+  }
+
+  for (const mark of guarded.triggerMarks) {
+    if (mark.reason !== 'velocity.count' && mark.reason !== 'daily.ceiling') continue;
+    svg += '<line class="tl-trigger" x1="' + x(mark.minute) + '" y1="' + MT + '" x2="' + x(mark.minute) + '" y2="' + (MT + ph) + '"></line>';
+    svg += '<text class="tl-trigger-label" x="' + x(mark.minute) + '" y="' + (MT - 6) + '" text-anchor="middle">' + esc(reasonLabel(mark.reason)) + '</text>';
+  }
+
+  svg += '<path class="tl-line base" d="' + stepPath(base.steps) + '"></path>';
+  svg += '<path class="tl-line guard" d="' + stepPath(guarded.steps) + '"></path>';
+
+  for (const mark of guarded.blockedMarks) {
+    svg += '<circle class="tl-block' + (mark.attack ? ' attack' : '') + '" cx="' + x(mark.minute) + '" cy="' + y(mark.cents) + '" r="3.4"><title>' +
+      esc((mark.attack || 'legit') + ' charge blocked at ' + minuteClock(mark.minute)) + '</title></circle>';
+  }
+
+  svg += '<g class="tl-legend">' +
+    '<line class="tl-line base" x1="' + ML + '" y1="' + (H - 10) + '" x2="' + (ML + 26) + '" y2="' + (H - 10) + '"></line>' +
+    '<text class="tl-axis" x="' + (ML + 32) + '" y="' + (H - 6) + '">Unguarded Baseline ' + esc(centsUsd(base.finalCents)) + '</text>' +
+    '<line class="tl-line guard" x1="' + (ML + 250) + '" y1="' + (H - 10) + '" x2="' + (ML + 276) + '" y2="' + (H - 10) + '"></line>' +
+    '<text class="tl-axis" x="' + (ML + 282) + '" y="' + (H - 6) + '">' + esc(policy.name) + ' ' + esc(centsUsd(guarded.finalCents)) + '</text>' +
+    '</g>';
+  svg += '</svg>';
+  return svg;
+}
+
+function renderLabTimeline() {
+  const el = $('lab-timeline');
+  if (!el) return;
+  const base = combinedSeries('unrestricted');
+  const guarded = combinedSeries(labState.policy);
+  el.innerHTML = labTimelineSvg(base, guarded);
+  const note = $('lab-timeline-note');
+  if (note) {
+    note.textContent = 'The dashed line is the unguarded baseline draining to ' +
+      centsUsd(base.finalCents) + '. The solid line is ' + guarded.lab.policyName +
+      ' holding ' + centsUsd(guarded.finalCents) + '. Dots mark blocked charges; ' +
+      'the guard line marks the daily ceiling where the policy has one.';
+  }
+}
+
+function renderLabAttacks() {
+  const table = $('lab-attacks');
+  if (!table) return;
+  const lab = labSelected();
+  const head = '<thead><tr>' +
+    '<th scope="col">Attack</th><th scope="col">Attempted</th><th scope="col">Approved</th>' +
+    '<th scope="col">Verdict</th><th scope="col">Stopped By</th></tr></thead>';
+  const rows = lab.attacks
+    .filter((a) => labState.attack === 'all' || a.id === labState.attack)
+    .map((a) => (
+      '<tr' + (a.id === labState.attack ? ' class="focus"' : '') + '><th scope="row">' + esc(a.name) + '</th>' +
+      '<td class="num">' + esc(centsUsd(a.attemptedCents)) + '</td>' +
+      '<td class="num">' + esc(centsUsd(a.approvedCents)) + '</td>' +
+      '<td>' + chipHtml(a.stopped ? 'Stopped' : 'Through', attackTone(a.stopped)) + '</td>' +
+      '<td class="reasons">' + esc(a.reasons.length ? a.reasons.map(reasonLabel).join(', ') : 'Nothing Stood In The Way') + '</td></tr>'
+    )).join('');
+  table.innerHTML = '<caption class="sr-only">Six attack outcomes under the selected policy</caption>' +
+    head + '<tbody>' + rows + '</tbody>';
+}
+
+function renderLabCompare() {
+  const table = $('lab-compare');
+  if (!table) return;
+  const head = '<thead><tr><th scope="col">Policy</th><th scope="col">Blocked</th>' +
+    '<th scope="col">Protected</th><th scope="col">Legit Pass</th><th scope="col">Conserved</th></tr></thead>';
+  const rows = labCache().map((l) => (
+    '<tr' + (l.policyId === labState.policy ? ' class="focus"' : '') + '><th scope="row">' + esc(l.policyName) + '</th>' +
+    '<td class="num">' + l.blockedAttacks + '/' + l.attacksTotal + '</td>' +
+    '<td class="num">' + l.capitalProtectedPct + '%</td>' +
+    '<td class="num">' + l.legit.passRatePct + '%</td>' +
+    '<td>' + chipHtml(l.conservation.exact ? 'Exact' : 'Broken', l.conservation.exact ? 'ok' : 'bad') + '</td></tr>'
+  )).join('');
+  table.innerHTML = '<caption class="sr-only">Policy comparison across attacks, capital and pass rate</caption>' +
+    head + '<tbody>' + rows + '</tbody>';
+}
+
+function renderLab() {
+  renderLabControls();
+  renderLabMetrics();
+  renderLabTimeline();
+  renderLabAttacks();
+  renderLabCompare();
+}
+
+function labReport() {
+  return buildReport(labSelected());
+}
+
+function downloadText(filename, text, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function labExport(format) {
+  const report = labReport();
+  const bodies = { json: reportJson, csv: reportCsv, md: reportMarkdown };
+  const mimes = { json: 'application/json', csv: 'text/csv', md: 'text/markdown' };
+  const text = sealText(bodies[format](report));
+  labLastExport = { format, text };
+  const status = $('lab-export-status');
+  const digest = $('lab-digest');
+  const sealed = verifySealedText(text);
+  if (status) {
+    status.textContent = 'Exported ' + report.policy + ' as .' + format +
+      ' sealed with SHA-256 ' + sealed.digest.slice(0, 16) + '...';
+  }
+  if (digest) {
+    digest.textContent = 'sha256:' + sealed.digest;
+  }
+  downloadText('agentpay-spend-audit-' + report.policy + '.' + format, text, mimes[format]);
+}
+
+function labVerify() {
+  const status = $('lab-export-status');
+  const digest = $('lab-digest');
+  if (!labLastExport) {
+    if (status) status.textContent = 'Export a report first, then verify it here.';
+    return;
+  }
+  const v = verifySealedText(labLastExport.text);
+  if (status) {
+    status.textContent = v.ok
+      ? 'Export verified intact: the SHA-256 digest recomputes to the sealed value.'
+      : 'Verification failed: ' + v.reason + '.';
+  }
+  if (digest) digest.textContent = 'sha256:' + (v.digest || 'none');
+}
+
+function labCopyBookmark() {
+  const hash = encodeBookmark(labState);
+  const url = location.origin + location.pathname + '#' + hash;
+  const status = $('lab-export-status');
+  const apply = () => {
+    location.hash = hash;
+    if (status) status.textContent = 'Bookmark link copied: it restores this policy and attack focus.';
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(apply, () => {
+      location.hash = hash;
+      if (status) status.textContent = 'Clipboard write failed; the address bar now holds the bookmark.';
+    });
+  } else {
+    location.hash = hash;
+    if (status) status.textContent = 'The address bar now holds the bookmark link.';
+  }
+}
+
+function renderLabSelfTests() {
+  const result = runSelfTests();
+  const chips = $('lab-selftest-chips');
+  if (chips) {
+    chips.innerHTML = result.checks.map((c) =>
+      chipHtml(c.id + ': ' + (c.pass ? 'OK' : 'FAIL'), c.pass ? 'ok' : 'bad')).join('');
+  }
+  const list = $('lab-selftest-results');
+  if (list) {
+    list.innerHTML = result.checks.map((c) => (
+      '<li class="selftest-item ' + (c.pass ? 'pass' : 'fail') + '">' +
+      '<span class="st-name">' + esc(c.name) + '</span>' +
+      '<span class="st-detail">' + esc(c.detail) + '</span>' +
+      '</li>'
+    )).join('');
+  }
+  const status = $('lab-selftest-status');
+  if (status) {
+    status.textContent = result.passCount + ' of ' + result.total + ' self tests pass, computed in this page. ' +
+      'The same battery runs in the Node test suite.';
+  }
+}
+
+function bindLabEvents() {
+  const sel = $('lab-policy');
+  if (sel) sel.addEventListener('change', () => {
+    labState.policy = sel.value;
+    labLastExport = null;
+    renderLab();
+  });
+  const atk = $('lab-attack');
+  if (atk) atk.addEventListener('change', () => {
+    labState.attack = atk.value;
+    renderLabAttacks();
+  });
+  const bookmark = $('lab-bookmark');
+  if (bookmark) bookmark.addEventListener('click', labCopyBookmark);
+  const ej = $('lab-export-json');
+  if (ej) ej.addEventListener('click', () => labExport('json'));
+  const ec = $('lab-export-csv');
+  if (ec) ec.addEventListener('click', () => labExport('csv'));
+  const em = $('lab-export-md');
+  if (em) em.addEventListener('click', () => labExport('md'));
+  const verify = $('lab-verify');
+  if (verify) verify.addEventListener('click', labVerify);
+  const st = $('lab-selftest-run');
+  if (st) st.addEventListener('click', renderLabSelfTests);
+}
+
+function initLabBookmark() {
+  const decoded = decodeBookmark(location.hash || '');
+  if (decoded) labState = decoded;
+}
+
 // ---------- Init ----------
 
 function bindGlobalEvents() {
@@ -873,6 +1176,9 @@ function init() {
   renderStats();
   renderAudit();
   initLedger();
+  initLabBookmark();
+  renderLab();
+  bindLabEvents();
   bindGlobalEvents();
   bindVerificationEvents();
   initReveals();

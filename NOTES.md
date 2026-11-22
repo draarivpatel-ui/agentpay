@@ -157,3 +157,30 @@ inside its own container and every grid collapses to single column by 640 px.
 Noted, not forced. The AG Grid CDN stylesheet and script stay external by design (the built
 in fallback table covers the offline case). The `ag-*` selectors in the stylesheet style the
 grid library's own runtime DOM and are not removable without breaking the themed grid.
+
+## Spend Lab Pass 2026-11-22
+
+The Adversarial Spend Lab revamp. Tests before, 149 passing. Tests after, 454 passing.
+
+- `js/spend-lab.js` runs six deterministic payment abuse attacks (salami slicing, rogue
+  merchant swap, idempotency replay, burst spike, a cents versus dollars unit mismatch and
+  post revocation session spend) against five policies: Unrestricted, Per-Tx Cap Only,
+  Velocity + Daily Ceiling, Allowlist + Idempotency Lock and Full Zero-Drain Guardrail.
+  Every charge is integer cents; conservation (approved + blocked == attempted) is exact by
+  construction and proven in tests. The attack ladder stops 0, 1, 3, 4 and 6 of 6 attacks;
+  capital protected runs 0.0, 16.7, 32.9, 66.7 and 85.2 percent while the legitimate
+  workload pass rate pays the strictness price (100, 100, 100, 88.9, 86.1).
+- `js/sha256.js` is a from scratch FIPS 180-4 SHA-256 used to seal audit exports. It is an
+  unkeyed tamper detection digest, labeled as such everywhere, not a signature. Covered by
+  43 tests including the 56 and 64 byte padding boundaries and a differential sweep against
+  Node's own crypto.
+- `js/report.js` builds a deterministic spend audit report in JSON, CSV and Markdown, seals
+  it with a `sha256:` trailer line, neutralizes CSV formula metacharacters, and encodes the
+  lab selection into a strict `#ap=` bookmark hash (version checked, field allowlisted).
+- `js/selftest.js` runs 14 proofs (conservation, replay rejection, ceiling invariants,
+  tightening monotonicity, CSV escaping, tamper detection, FIPS vectors, bookmark strictness)
+  in the page and in the Node suite from one battery.
+- The new index section renders a 24 hour cumulative spend SVG: dashed unguarded baseline
+  against the selected policy, blocked charge markers and ceiling guide lines.
+- Pre-existing fix folded in: the verification styles referenced undefined `--mono` and
+  `--ink` custom properties; they now use `--font-mono` and `--text` like the rest of the file.

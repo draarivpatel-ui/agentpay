@@ -46,10 +46,21 @@ checks its work? The console answers it with four connected surfaces.
   sorting, text and status filters, and grouped sections with row counts and amount subtotals.
 - An append only audit trail with FNV 1a hash chaining, chain verification, and before and after
   state diffs per entry.
+- An Adversarial Spend Lab running six concrete payment abuse attacks (salami slicing, rogue
+  merchant swap, idempotency replay, burst spike, unit mismatch overflow and post revocation
+  session spend) against five selectable spending policies, all in integer cents with exact
+  conservation, a 24 hour cumulative spend timeline, and a five policy comparator.
+- SHA-256 checksummed audit exports in JSON, CSV and Markdown: a pure JS FIPS 180-4 digest
+  seals each file for tamper detection (honestly unkeyed, not a signature), the CSV writer
+  neutralizes spreadsheet formula metacharacters, and a strict `#ap=` URL hash codec
+  bookmarks the lab state.
+- An in page self test battery proving integer cent conservation, replay rejection, ceiling
+  invariants, tightening monotonicity, CSV escaping, tamper detection and the SHA-256 known
+  answer vectors live in the browser.
 - A Verification Telemetry section computing deterministic checks in the browser: an 800 case
   policy invariant sweep, sliding window boundary proofs, an audit chain tamper test, seeded agent
   determinism and an exhaustive decision matrix, with a JSON export.
-- 149 passing tests across 8 test files, all offline.
+- 454 passing tests across 12 test files, all offline.
 
 ## How The Risk Engine Decides
 
@@ -111,10 +122,15 @@ Run the tests with Node 18 or newer (no install step, no network):
 npm test
 ```
 
-Which runs `node --test tests/`. 149 passing tests across 8 suites: engine, risk, velocity,
+Which runs `node --test tests/`. 454 passing tests across 12 suites: engine, risk, velocity,
 ledger, agent and dom-smoke, plus `tests/analytics.test.js` (26 tests over the verification
-layer) and `tests/compliance.test.js` (10 tests locking the no-dash, no-model-attribution,
-no-private-detail and doc consistency rules).
+layer), `tests/compliance.test.js` (10 tests locking the no-dash, no-model-attribution,
+no-private-detail and doc consistency rules), `tests/sha256.test.js` (43 tests of FIPS 180-4
+vectors, padding boundaries and a differential sweep against Node crypto),
+`tests/spend-lab.test.js` (155 tests over the attack matrix, gate mechanics, workload,
+metrics, timeline and tightening monotonicity), `tests/report.test.js` (86 tests over
+canonical JSON, sealing, tamper detection, CSV escaping and the bookmark codec) and
+`tests/selftest.test.js` (21 tests driving the same battery the page exposes).
 
 ## Verification Telemetry
 
@@ -156,6 +172,10 @@ agentpay/
     format.js             Shared formatting and escaped HTML helpers
     table-fallback.js     Built in ledger table for when the CDN is unreachable
     analytics.js          Policy, velocity, ledger, agent and decision verification layer
+    spend-lab.js          Integer cent attack lab: 6 attacks against 5 spending policies
+    report.js             Checksummed audit export (JSON, CSV, Markdown) and #ap= bookmarks
+    sha256.js             Pure JS FIPS 180-4 SHA-256 for tamper detection digests
+    selftest.js           In page self test battery shared with the Node suite
     app.js                State, rendering, event wiring, AG Grid bootstrap, telemetry
   tests/
     engine.test.js        Policy normalization and evaluation
@@ -166,6 +186,10 @@ agentpay/
     analytics.test.js     Verification layer (26 tests)
     compliance.test.js    Repository compliance rules (10 tests)
     dom-smoke.test.js     Markup, wiring and hygiene checks
+    sha256.test.js        FIPS vectors, padding boundaries, Node crypto differential (43 tests)
+    spend-lab.test.js     Attack matrix, gate mechanics, metrics, timeline (155 tests)
+    report.test.js        Sealing, tamper detection, CSV escaping, bookmarks (86 tests)
+    selftest.test.js      The page self test battery run under Node (21 tests)
 ```
 
 ## Design And Accessibility

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/styles/ag-grid.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/styles/ag-theme-quartz-dark.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/styles/ag-theme-quartz.min.css">
   <link rel="stylesheet" href="styles.css">
   <!--
     PAYPAL SANDBOX WIRING: when a sandbox client id is available, uncomment the
@@ -44,6 +44,7 @@
       <nav class="topnav" aria-label="Section Navigation">
         <a href="#console">Console</a>
         <a href="#engine">Engine</a>
+        <a href="#spend-lab">Lab</a>
         <a href="#ledger">Ledger</a>
         <a href="#audit">Audit</a>
       </nav>
@@ -186,6 +187,88 @@
             </p>
           </aside>
         </div>
+      </div>
+    </section>
+
+    <section class="block shell" id="spend-lab" aria-labelledby="spend-lab-title">
+      <header class="block-head" data-reveal>
+        <h2 id="spend-lab-title">The Adversarial Spend Lab</h2>
+        <p>
+          Six concrete payment abuse attacks run against five spending policies over one fixed
+          24 hour day, in integer cents end to end. Each attack is scored by whether its money
+          goal was met, and an honest workload of thirty six purchases measures what strictness
+          costs. Pick a policy, read the drain the baseline would have allowed, and export the
+          audit trail it produced. All attempts are synthetic.
+        </p>
+      </header>
+      <div class="lab-controls" data-reveal>
+        <div class="field">
+          <label for="lab-policy">Spending Policy</label>
+          <select id="lab-policy"></select>
+        </div>
+        <div class="field">
+          <label for="lab-attack">Attack Focus</label>
+          <select id="lab-attack">
+            <option value="all">All Six Attacks</option>
+          </select>
+        </div>
+        <button type="button" class="btn ghost" id="lab-bookmark">Copy Bookmark Link</button>
+      </div>
+      <dl class="deck-band lab-band" data-reveal="stagger" aria-label="Lab Metrics">
+        <div class="stat"><dt>Blocked Attacks</dt><dd id="lab-blocked">0/6</dd></div>
+        <div class="stat"><dt>Capital Protected</dt><dd id="lab-protected">0%</dd></div>
+        <div class="stat"><dt>Legitimate Pass Rate</dt><dd id="lab-legit">0%</dd></div>
+        <div class="stat"><dt>Cent Conservation</dt><dd id="lab-conserved">Exact</dd></div>
+      </dl>
+      <figure class="lab-figure bracket" data-reveal aria-label="Cumulative Spend Over 24 Hours, Baseline Versus Guardrail">
+        <p class="panel-label">Cumulative Spend Versus Budget Envelope, 24 Hour Day</p>
+        <div class="lab-timeline" id="lab-timeline"></div>
+        <figcaption class="panel-note" id="lab-timeline-note">
+          The dashed drain line is the unguarded baseline; the solid line is the selected policy.
+        </figcaption>
+      </figure>
+      <div class="lab-grid">
+        <div class="lab-panel" data-reveal>
+          <p class="panel-label">Attack Outcomes Under The Selected Policy</p>
+          <div class="table-scroll">
+            <table class="lab-table" id="lab-attacks">
+              <caption class="sr-only">Six attack outcomes under the selected policy</caption>
+            </table>
+          </div>
+        </div>
+        <div class="lab-panel" data-reveal>
+          <p class="panel-label">All Five Policies Side By Side</p>
+          <div class="table-scroll">
+            <table class="lab-table" id="lab-compare">
+              <caption class="sr-only">Policy comparison across attacks, capital and pass rate</caption>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="lab-export" data-reveal>
+        <p class="panel-label">Checksummed Audit Export</p>
+        <div class="verify-actions">
+          <button type="button" class="btn primary" id="lab-export-json">Export .json</button>
+          <button type="button" class="btn ghost" id="lab-export-csv">Export .csv</button>
+          <button type="button" class="btn ghost" id="lab-export-md">Export .md</button>
+          <button type="button" class="btn ghost" id="lab-verify">Verify Last Export</button>
+        </div>
+        <p class="grid-status" id="lab-export-status" aria-live="polite">
+          Exports carry a trailing unkeyed SHA-256 digest line for tamper detection, not a signature.
+        </p>
+        <p class="lab-digest" id="lab-digest"></p>
+      </div>
+      <div class="lab-selftest" data-reveal>
+        <p class="panel-label">In Page Self Tests</p>
+        <div class="verify-actions">
+          <button type="button" class="btn primary" id="lab-selftest-run">Run Self Tests</button>
+        </div>
+        <div class="verify-chips" id="lab-selftest-chips" aria-live="polite"></div>
+        <ol class="selftest-list" id="lab-selftest-results"></ol>
+        <p class="grid-status" id="lab-selftest-status" aria-live="polite">
+          Prove conservation, replay rejection, ceiling invariants, tightening monotonicity,
+          CSV escaping, tamper detection and the SHA-256 vectors, live in this page.
+        </p>
       </div>
     </section>
 
