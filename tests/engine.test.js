@@ -236,3 +236,17 @@ test('uniquePolicyId keeps colliding slugs distinct', () => {
   assert.equal(uniquePolicyId(existing, 'bar'), 'bar');
   assert.equal(toCents(0.1 + 0.2), 30);
 });
+
+test('normalizeProposal rejects fractional cent amounts', () => {
+  assert.throws(() => normalizeProposal(proposal({ amount: 10.004 })), /Whole Cents/);
+  assert.throws(() => normalizeProposal(proposal({ amount: 0.001 })), /Whole Cents/);
+});
+
+test('normalizeProposal accepts float arithmetic that lands on a cent', () => {
+  assert.equal(normalizeProposal(proposal({ amount: 0.1 + 0.2 })).amount, 0.1 + 0.2);
+});
+
+test('normalizePolicy rejects fractional cent money limits', () => {
+  assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 10.004 }), /Whole Cents/);
+  assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 100, maxSpendPerWindow: 20.001 }), /Whole Cents/);
+});

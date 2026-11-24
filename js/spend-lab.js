@@ -364,9 +364,14 @@ export function evaluateAttempt(policy, attempt, ctx) {
   if (typeof attempt.key !== 'string' || attempt.key === '') {
     return { decision: 'blocked', reasons: ['intake.key'] };
   }
-  if (!Number.isInteger(attempt.minute)) {
+  if (!Number.isInteger(attempt.minute) || attempt.minute < 0 || attempt.minute >= DAY_MINUTES) {
     return { decision: 'blocked', reasons: ['intake.minute'] };
   }
+
+  // The scenario minute is the single source of time truth. The ts field is
+  // presentation data derived from it, so a forged or missing ts cannot move
+  // an attempt outside the velocity window or reorder state transitions.
+  const canonicalTs = LAB_EPOCH + attempt.minute * MINUTE_MS;
 
   if (policy.perTxCapCents !== null && attempt.cents > policy.perTxCapCents) {
     reasons.push('per.tx.cap');
@@ -384,7 +389,7 @@ export function evaluateAttempt(policy, attempt, ctx) {
     }
   }
   if (policy.maxTxPerHour !== null) {
-    const cutoff = attempt.ts - HOUR_MS;
+    const cutoff = canonicalTs - HOUR_MS;
     const inWindow = ctx.approvedInWindow.filter((t) => t > cutoff).length;
     if (inWindow + 1 > policy.maxTxPerHour) {
       reasons.push('velocity.count');
@@ -398,7 +403,7 @@ export function evaluateAttempt(policy, attempt, ctx) {
     return { decision: 'blocked', reasons };
   }
   ctx.seenKeys.add(attempt.key);
-  ctx.approvedInWindow.push(attempt.ts);
+  ctx.approvedInWindow.push(canonicalTs);
   ctx.spentCents += attempt.cents;
   return { decision: 'approved', reasons: [] };
 }
@@ -408,16 +413,22 @@ export function evaluateAttempt(policy, attempt, ctx) {
 export function runPolicy(policyId, attempts) {
   const policy = typeof policyId === 'string' ? policyById(policyId) : policyId;
   const ctx = freshCtx();
-  const sorted = attempts.slice().sort((x, y) => x.ts - y.ts);
+  const minuteOf = (attempt) => attempt && typeof attempt === 'object' && Number.isInteger(attempt.minute)
+    ? attempt.minute
+    : Number.MAX_SAFE_INTEGER;
+  const sorted = attempts.slice().sort((x, y) => minuteOf(x) - minuteOf(y));
   const results = sorted.map((attempt, i) => {
     const evald = evaluateAttempt(policy, attempt, ctx);
-    return { ...attempt, seq: i, decision: evald.decision, reasons: evald.reasons };
+    const shaped = attempt && typeof attempt === 'object' ? { ...attempt } : {};
+    if (Number.isInteger(shaped.minute)) shaped.ts = LAB_EPOCH + shaped.minute * MINUTE_MS;
+    return { ...shaped, seq: i, decision: evald.decision, reasons: evald.reasons };
   });
   let attemptedCents = 0;
   let approvedCents = 0;
   for (const r of results) {
-    attemptedCents += r.cents;
-    if (r.decision === 'approved') approvedCents += r.cents;
+    const countable = Number.isInteger(r.cents) && r.cents > 0 ? r.cents : 0;
+    attemptedCents += countable;
+    if (r.decision === 'approved') approvedCents += countable;
   }
   return {
     policyId: policy.id,

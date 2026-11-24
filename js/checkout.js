@@ -3,6 +3,8 @@
 // exists so the demo has a complete flow (approve, then checkout, then
 // ledger row) and so the real sandbox wiring has exactly one obvious home.
 
+import { isWholeCentAmount } from './engine.js';
+
 // PAYPAL SANDBOX WIRING POINT. See README, section "Sandbox Wiring".
 // Today: SANDBOX_CLIENT_ID is empty and createCheckout() returns a simulated
 // receipt. When a sandbox client id is available:
@@ -21,6 +23,34 @@ export function isWired() {
   return typeof SANDBOX_CLIENT_ID === 'string' && SANDBOX_CLIENT_ID.length > 0;
 }
 
+function validTimestamp(value) {
+  return Number.isFinite(value) && Number.isFinite(new Date(value).getTime());
+}
+
+function validateProposal(proposal) {
+  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw new TypeError('Checkout Proposal Must Be An Object');
+  }
+  if (typeof proposal.id !== 'string' || proposal.id.trim() === '') {
+    throw new TypeError('Checkout Proposal Id Is Required');
+  }
+  if (typeof proposal.merchant !== 'string' || proposal.merchant.trim() === '') {
+    throw new TypeError('Checkout Proposal Merchant Is Required');
+  }
+  if (!Number.isFinite(proposal.amount) || proposal.amount <= 0) {
+    throw new TypeError('Checkout Proposal Amount Must Be Positive');
+  }
+  if (!isWholeCentAmount(proposal.amount)) {
+    throw new TypeError('Checkout Proposal Amount Must Be Representable In Whole Cents');
+  }
+  if (!validTimestamp(proposal.ts)) {
+    throw new TypeError('Checkout Proposal Timestamp Must Be Valid');
+  }
+  if (proposal.currency !== undefined && (typeof proposal.currency !== 'string' || proposal.currency.trim() === '')) {
+    throw new TypeError('Checkout Proposal Currency Must Be A Non Empty String');
+  }
+}
+
 function orderNumber(proposal) {
   let h = 0x811c9dc5;
   const text = proposal.id + ':' + proposal.ts;
@@ -35,6 +65,10 @@ function orderNumber(proposal) {
 // proposal: the same proposal always yields the same order id, so re running
 // a demo does not fork the ledger.
 export function createCheckout(proposal, ts) {
+  validateProposal(proposal);
+  if (ts !== undefined && !validTimestamp(ts)) {
+    throw new TypeError('Checkout Receipt Timestamp Must Be Valid');
+  }
   const at = typeof ts === 'number' ? ts : Date.now();
   return {
     orderId: 'SIM-' + orderNumber(proposal),

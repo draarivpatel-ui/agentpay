@@ -128,3 +128,14 @@ test('a proposal without a timestamp is rejected', () => {
     /Proposal Timestamp Must Be A Finite Number/
   );
 });
+
+
+test('window spend is exact cents even when entries are float arithmetic', () => {
+  const history = [
+    entry('Circuit Lane', 0.1, T0 - 5 * MIN),
+    entry('Circuit Lane', 0.2, T0 - 10 * MIN),
+    entry('Circuit Lane', 0.3, T0 - 15 * MIN)
+  ];
+  const v = velocityFor(history, proposal(), 60);
+  assert.equal(v.spend, 0.6);
+});

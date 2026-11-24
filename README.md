@@ -60,7 +60,7 @@ checks its work? The console answers it with four connected surfaces.
 - A Verification Telemetry section computing deterministic checks in the browser: an 800 case
   policy invariant sweep, sliding window boundary proofs, an audit chain tamper test, seeded agent
   determinism and an exhaustive decision matrix, with a JSON export.
-- 454 passing tests across 12 test files, all offline.
+- 466 passing tests across 13 test files, all offline.
 
 ## How The Risk Engine Decides
 
@@ -122,13 +122,13 @@ Run the tests with Node 18 or newer (no install step, no network):
 npm test
 ```
 
-Which runs `node --test tests/`. 454 passing tests across 12 suites: engine, risk, velocity,
-ledger, agent and dom-smoke, plus `tests/analytics.test.js` (26 tests over the verification
+Which runs `node --test tests/`. 466 passing tests across 13 suites: engine, risk, velocity,
+ledger, agent, checkout and dom-smoke, plus `tests/analytics.test.js` (26 tests over the verification
 layer), `tests/compliance.test.js` (10 tests locking the no-dash, no-model-attribution,
 no-private-detail and doc consistency rules), `tests/sha256.test.js` (43 tests of FIPS 180-4
 vectors, padding boundaries and a differential sweep against Node crypto),
-`tests/spend-lab.test.js` (155 tests over the attack matrix, gate mechanics, workload,
-metrics, timeline and tightening monotonicity), `tests/report.test.js` (86 tests over
+`tests/spend-lab.test.js` (159 tests over the attack matrix, gate mechanics, workload,
+metrics, timeline, malformed intake and tightening monotonicity), `tests/report.test.js` (86 tests over
 canonical JSON, sealing, tamper detection, CSV escaping and the bookmark codec) and
 `tests/selftest.test.js` (21 tests driving the same battery the page exposes).
 
@@ -183,11 +183,12 @@ agentpay/
     velocity.test.js      Sliding window count and spend checks
     ledger.test.js        Immutable append, hash chain, verification, diffing
     agent.test.js         Seeded generation, shape, and limits
+    checkout.test.js      Simulated checkout receipt validation and determinism
     analytics.test.js     Verification layer (26 tests)
     compliance.test.js    Repository compliance rules (10 tests)
     dom-smoke.test.js     Markup, wiring and hygiene checks
     sha256.test.js        FIPS vectors, padding boundaries, Node crypto differential (43 tests)
-    spend-lab.test.js     Attack matrix, gate mechanics, metrics, timeline (155 tests)
+    spend-lab.test.js     Attack matrix, gate mechanics, metrics, timeline (159 tests)
     report.test.js        Sealing, tamper detection, CSV escaping, bookmarks (86 tests)
     selftest.test.js      The page self test battery run under Node (21 tests)
 ```

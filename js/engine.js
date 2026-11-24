@@ -25,6 +25,18 @@ function isPositiveNumber(value) {
   return isFiniteNumber(value) && value > 0;
 }
 
+// Currency inputs are dollar numbers at the API boundary, but only values
+// representable in whole cents are valid money. The tolerance covers binary
+// float arithmetic such as 0.1 + 0.2 while still rejecting a real fractional
+// cent such as 10.004.
+export function isWholeCentAmount(value) {
+  if (!isFiniteNumber(value)) return false;
+  const scaled = value * 100;
+  const rounded = Math.round(scaled);
+  const tolerance = Math.max(1e-9, Math.abs(scaled) * Number.EPSILON * 8);
+  return Math.abs(scaled - rounded) <= tolerance;
+}
+
 function isIntAtLeast(value, min) {
   return isFiniteNumber(value) && Number.isInteger(value) && value >= min;
 }
@@ -50,6 +62,9 @@ export function normalizePolicy(input) {
   if (!isPositiveNumber(input.maxAmount)) {
     throw new RangeError('Max Amount Must Be A Positive Number');
   }
+  if (!isWholeCentAmount(input.maxAmount)) {
+    throw new RangeError('Max Amount Must Be Representable In Whole Cents');
+  }
   const merchant = input.merchant === undefined || input.merchant === '' ? '*' : input.merchant;
   if (typeof merchant !== 'string') {
     throw new TypeError('Merchant Must Be A String Or Omitted For Any Merchant');
@@ -69,6 +84,9 @@ export function normalizePolicy(input) {
   const maxSpendPerWindow = input.maxSpendPerWindow === undefined ? null : input.maxSpendPerWindow;
   if (maxSpendPerWindow !== null && !isPositiveNumber(maxSpendPerWindow)) {
     throw new RangeError('Max Spend Per Window Must Be A Positive Number Or Null');
+  }
+  if (maxSpendPerWindow !== null && !isWholeCentAmount(maxSpendPerWindow)) {
+    throw new RangeError('Max Spend Per Window Must Be Representable In Whole Cents');
   }
   const allowedHours = input.allowedHours === undefined ? [0, 24] : input.allowedHours;
   if (
@@ -120,6 +138,9 @@ export function normalizeProposal(input) {
   }
   if (!isPositiveNumber(input.amount)) {
     throw new TypeError('Proposal Amount Must Be A Positive Number');
+  }
+  if (!isWholeCentAmount(input.amount)) {
+    throw new TypeError('Proposal Amount Must Be Representable In Whole Cents');
   }
   if (!isFiniteNumber(input.ts) || !Number.isFinite(new Date(input.ts).getTime())) {
     throw new TypeError('Proposal Timestamp Must Be A Valid Date');
@@ -177,7 +198,7 @@ export function velocityFor(history, proposal, windowMinutes) {
   }
   const cutoff = proposal.ts - windowMinutes * MINUTE_MS;
   let count = 0;
-  let spend = 0;
+  let spendCents = 0;
   const list = Array.isArray(history) ? history : [];
   for (const entry of list) {
     if (!entry || typeof entry !== 'object' || !isFiniteNumber(entry.ts)) continue;
@@ -185,9 +206,9 @@ export function velocityFor(history, proposal, windowMinutes) {
     if (typeof entry.merchant !== 'string') continue;
     if (!sameName(entry.merchant, proposal.merchant)) continue;
     count += 1;
-    spend += isFiniteNumber(entry.amount) ? Math.max(0, entry.amount) : 0;
+    spendCents += isFiniteNumber(entry.amount) ? Math.max(0, toCents(entry.amount)) : 0;
   }
-  return { windowMinutes, count, spend, cutoff };
+  return { windowMinutes, count, spend: spendCents / 100, cutoff };
 }
 
 function hitFor(policy, rule, detail) {

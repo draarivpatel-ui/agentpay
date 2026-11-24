@@ -184,3 +184,18 @@ The Adversarial Spend Lab revamp. Tests before, 149 passing. Tests after, 454 pa
   against the selected policy, blocked charge markers and ceiling guide lines.
 - Pre-existing fix folded in: the verification styles referenced undefined `--mono` and
   `--ink` custom properties; they now use `--font-mono` and `--text` like the rest of the file.
+
+
+## Hardening Pass 2026-11-24
+
+A local boundary hardening pass. Tests before, 454 passing. Tests after, 466 passing.
+
+- The spend lab gate now treats scenario minute as the only time truth. A forged `ts` can no
+  longer bypass the velocity window or reverse idempotency ordering, and attempts outside the
+  fixed 24 hour horizon are rejected at intake.
+- `runPolicy` financial totals now count only positive integer cent amounts. Malformed attempts
+  still block, but negative, fractional or missing cents can no longer corrupt conservation.
+- Dollar inputs at the policy, proposal and simulated checkout boundaries must be representable
+  in whole cents, with a small tolerance for binary float arithmetic such as `0.1 + 0.2`.
+- Velocity history spend is accumulated as integer cents and converted back to dollars only for
+  display, removing float drift from repeated decimal additions.

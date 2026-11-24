@@ -839,3 +839,55 @@ test('LAB 154: a cloned policy adding a daily ceiling never approves more', () =
 test('LAB 155: all six attack objects expose a succeeded predicate', () => {
   for (const a of ATTACKS) assert.equal(typeof a.succeeded, 'function');
 });
+
+test('LAB 156: malformed attempts never corrupt run totals', () => {
+  const valid = { minute: 1, ts: LAB_EPOCH + MINUTE_MS, cents: 500, merchantId: 'bean-pipeline', key: 'good-1', sessionId: 'sess-live' };
+  const missingKey = { minute: 2, ts: LAB_EPOCH + 2 * MINUTE_MS, cents: 300, merchantId: 'bean-pipeline', key: '', sessionId: 'sess-live' };
+  const negative = { minute: 3, ts: LAB_EPOCH + 3 * MINUTE_MS, cents: -700, merchantId: 'bean-pipeline', key: 'bad-negative', sessionId: 'sess-live' };
+  const fractional = { minute: 4, ts: LAB_EPOCH + 4 * MINUTE_MS, cents: 10.5, merchantId: 'bean-pipeline', key: 'bad-fraction', sessionId: 'sess-live' };
+  const run = runPolicy('unrestricted', [valid, missingKey, negative, fractional, null]);
+  assert.equal(run.attemptedCents, 800);
+  assert.equal(run.approvedCents, 500);
+  assert.equal(run.blockedCents, 300);
+  assert.equal(run.attemptedCents, run.approvedCents + run.blockedCents);
+  assert.ok(Number.isInteger(run.attemptedCents));
+  assert.ok(Number.isInteger(run.blockedCents));
+});
+
+test('LAB 157: a forged timestamp cannot bypass the velocity window', () => {
+  const policy = {
+    ...policyById('velocity-daily'),
+    perTxCapCents: null,
+    maxTxPerHour: 1,
+    dailyCeilingCents: null
+  };
+  const ctx = { approvedInWindow: [], spentCents: 0, seenKeys: new Set() };
+  const first = { minute: 10, ts: LAB_EPOCH + 10 * MINUTE_MS, cents: 100, merchantId: 'bean-pipeline', key: 'time-1', sessionId: 'sess-live' };
+  const forged = { minute: 20, ts: LAB_EPOCH + 1000 * MINUTE_MS, cents: 100, merchantId: 'bean-pipeline', key: 'time-2', sessionId: 'sess-live' };
+  assert.equal(evaluateAttempt(policy, first, ctx).decision, 'approved');
+  const replay = evaluateAttempt(policy, forged, ctx);
+  assert.equal(replay.decision, 'blocked');
+  assert.ok(replay.reasons.includes('velocity.count'));
+});
+
+test('LAB 158: runPolicy orders state by scenario minute, not forged timestamps', () => {
+  const policy = { ...policyById('allowlist-idem'), perTxCapCents: null };
+  const original = { minute: 10, ts: LAB_EPOCH + 10 * MINUTE_MS, cents: 100, merchantId: 'bean-pipeline', key: 'same-key', sessionId: 'sess-live' };
+  const replay = { minute: 20, ts: LAB_EPOCH + 5 * MINUTE_MS, cents: 100, merchantId: 'bean-pipeline', key: 'same-key', sessionId: 'sess-live' };
+  const run = runPolicy(policy, [replay, original]);
+  const originalResult = run.results.find((r) => r.minute === 10);
+  const replayResult = run.results.find((r) => r.minute === 20);
+  assert.equal(originalResult.decision, 'approved');
+  assert.equal(replayResult.decision, 'blocked');
+  assert.ok(replayResult.reasons.includes('idempotency.replay'));
+});
+
+test('LAB 159: attempts outside the scenario horizon are rejected at intake', () => {
+  const policy = policyById('unrestricted');
+  for (const minute of [-1, DAY_MINUTES, Number.MAX_SAFE_INTEGER]) {
+    const attempt = { minute, ts: LAB_EPOCH, cents: 100, merchantId: 'bean-pipeline', key: 'edge-' + minute, sessionId: 'sess-live' };
+    const result = evaluateAttempt(policy, attempt, ctxNew());
+    assert.equal(result.decision, 'blocked', 'minute ' + minute);
+    assert.ok(result.reasons.includes('intake.minute'));
+  }
+});
