@@ -689,7 +689,7 @@ function initLedger() {
   try {
     if (agGrid) {
       mountAgGrid(wrap, agGrid);
-      status.textContent = 'Ledger rendered with AG Grid Community from the jsDelivr CDN. Sort and filter any column, or switch to the grouped table.';
+      status.textContent = 'Ledger rendered with the locally vendored AG Grid Community. Sort and filter any column, or switch to the grouped table.';
       if (toggle) {
         toggle.hidden = false;
         toggle.addEventListener('click', () => {
@@ -700,7 +700,7 @@ function initLedger() {
             status.textContent = 'Built in table. Pick a column under Group By to see row counts and amount subtotals per group.';
           } else {
             mountAgGrid(wrap, agGrid);
-            status.textContent = 'Ledger rendered with AG Grid Community from the jsDelivr CDN. Sort and filter any column, or switch to the grouped table.';
+            status.textContent = 'Ledger rendered with the locally vendored AG Grid Community. Sort and filter any column, or switch to the grouped table.';
           }
           toggle.setAttribute('aria-pressed', String(grouped));
           toggle.textContent = grouped ? 'Back To AG Grid' : 'Grouped Table';

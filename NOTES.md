@@ -8,7 +8,7 @@ nothing here claims more than what was run and checked.
 
 AgentPay is a policy and audit console for AI shopping agents that spend through PayPal. It is a
 static single page app (one `index.html`, vanilla HTML, CSS and JS, plus AG Grid Community from a
-CDN) with zero build step and zero dependencies to install.
+CDN) with zero build step and zero runtime network dependencies.
 
 - **Policy Studio.** Five seeded starter policies plus a full add form. Each policy carries a
   merchant scope, a category scope, an amount ceiling, a velocity window with transaction count
@@ -23,10 +23,10 @@ CDN) with zero build step and zero dependencies to install.
 - **Approval Queue And Simulated Checkout.** Pending proposals wait for a human decision.
   Approving runs the simulated checkout stub (no network, clearly labeled) and writes an Approved
   ledger row; rejecting writes a Blocked row.
-- **Transaction Ledger.** The centerpiece. AG Grid Community v32 from the jsDelivr CDN with
+- **Transaction Ledger.** The centerpiece. AG Grid Community v32 vendored locally with
   sorting, text and number filters, pagination and keyboard navigation (row grouping is an
   Enterprise feature, so the Grouped Table toggle swaps in the built in table). When
-  the CDN cannot load, that built in vanilla JS table takes over automatically with sorting, text and
+  the grid cannot load, that built in vanilla JS table takes over automatically with sorting, text and
   status filters, and grouped sections with row counts and amount subtotals.
 - **Audit Trail.** Append only, FNV 1a hash chained, verified on every render, with expandable
   before and after states per entry.
@@ -61,7 +61,7 @@ is 0.05 seconds against the 30 second cap, and no test touches the network.
   UI is verified by careful code review, `node --check` on all eight JS modules, and a Node smoke
   test of the full engine flow (seed data, scoring, simulated receipts). The visual pass is still
   owed before submission.
-- **The AG Grid CDN tags were not live fetched.** They are pinned to v32.3.3 from knowledge of
+- **The local AG Grid asset tags were not live fetched.** They are pinned to v32.3.3 from knowledge of
   that version's dist layout. If the URL were wrong or jsDelivr were down, the page handles it:
   the script `onerror` and the missing `window.agGrid` global both route the ledger to the built
   in fallback table, which is complete but was also only logic reviewed, not exercised live.
@@ -80,7 +80,7 @@ is 0.05 seconds against the 30 second cap, and no test touches the network.
 - A deterministic risk engine you can actually audit: rule hits, velocity checks, trust tiers and
   score clamps, with 77 passing tests proving the same proposal always gets the same decision.
 - The transaction ledger is the centerpiece: AG Grid Community sorting and filtering, plus a built
-  in table with grouped subtotals, one toggle away and automatic when the CDN is unreachable.
+  in table with grouped subtotals, one toggle away and automatic when the grid cannot load.
 - Every decision lands in an append only, hash chained audit trail with before and after states,
   reverified on every render and expandable entry by entry.
 - An honest simulated checkout: one documented wiring point where a PayPal sandbox client id
@@ -92,7 +92,7 @@ is 0.05 seconds against the 30 second cap, and no test touches the network.
 
 ```
 agentpay/
-  index.html              Single page app entry, semantic sections, AG Grid CDN tags
+  index.html              Single page app entry, semantic sections, local AG Grid asset tags
   styles.css              Design system: one dark palette, system font stack, responsive
   package.json            Module type and test script only, zero dependencies
   LICENSE                 MIT
@@ -105,7 +105,7 @@ agentpay/
     checkout.js           Simulated checkout stub and the sandbox wiring point
     data.js               Synthetic seed policies, ledger rows and audit entries
     format.js             Shared formatting and escaped HTML helpers
-    table-fallback.js     Built in ledger table for when the CDN is unreachable
+    table-fallback.js     Built in ledger table for when the grid cannot load
     app.js                State, rendering, event wiring, AG Grid bootstrap
   tests/
     engine.test.js        Policy normalization and evaluation (24 tests)
@@ -154,7 +154,7 @@ pipeline flow. Copy carries no em or en dashes, no emoji, no all caps kickers, a
 text-transform anywhere. No layout overflows at 320 px, the wide fallback table scrolls
 inside its own container and every grid collapses to single column by 640 px.
 
-Noted, not forced. The AG Grid CDN stylesheet and script stay external by design (the built
+Noted, not forced. The AG Grid stylesheet and script are vendored locally (the built
 in fallback table covers the offline case). The `ag-*` selectors in the stylesheet style the
 grid library's own runtime DOM and are not removable without breaking the themed grid.
 

@@ -1,6 +1,5 @@
 // AgentPay built in ledger table.
-// This renders when the AG Grid CDN script cannot load (offline demo, blocked
-// CDN, jsDelivr outage). It keeps the abilities that matter for the demo:
+// This renders when the AG Grid script cannot load. It keeps the abilities that matter for the demo:
 // column sorting, text and status filters, and grouped sections with row
 // counts and amount subtotals. Keyboard operable: every control is a native
 // button, input or select.

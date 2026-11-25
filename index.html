@@ -14,11 +14,9 @@
   <meta name="twitter:title" content="AgentPay, Policy And Audit Console For AI Shopping Agents">
   <meta name="twitter:description" content="Agents propose, the policy gate decides, the ledger proves. Deterministic scoring, human approvals, hash chained audit trail. Checkout is simulated.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M9 17l5 5 9-12' stroke='%230b0f16' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/styles/ag-grid.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/styles/ag-theme-quartz.min.css">
+  <link rel="stylesheet" href="vendor/fonts.css">
+  <link rel="stylesheet" href="vendor/ag-grid/ag-grid.min.css">
+  <link rel="stylesheet" href="vendor/ag-grid/ag-theme-quartz.min.css">
   <link rel="stylesheet" href="styles.css">
   <!--
     PAYPAL SANDBOX WIRING: when a sandbox client id is available, uncomment the
@@ -277,8 +275,8 @@
         <h2 id="ledger-title">The Transaction Ledger</h2>
         <p>
           Every seed and session transaction in one table. Sort columns and filter by text and number
-          in AG Grid Community, loaded from a CDN. Switch to the built in table to group rows by
-          merchant, category, agent, status and more, with counts and subtotals. If the CDN fails, that table
+          in AG Grid Community, vendored locally with the page. Switch to the built in table to group rows by
+          merchant, category, agent, status and more, with counts and subtotals. If the grid fails to load, that table
           takes over on its own.
         </p>
       </header>
@@ -341,7 +339,7 @@
     </div>
   </footer>
 
-  <script defer src="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.3/dist/ag-grid-community.min.noStyle.js" onerror="window.__agGridLoadFailed = true"></script>
+  <script defer src="vendor/ag-grid/ag-grid-community.min.noStyle.js" onerror="window.__agGridLoadFailed = true"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

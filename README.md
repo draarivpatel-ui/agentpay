@@ -25,7 +25,7 @@ checks its work? The console answers it with four connected surfaces.
 4. **Approval Queue, Ledger, And Audit Trail.** Proposals wait for a human decision. Approving
    runs the simulated checkout stub and writes a ledger row. The ledger is the centerpiece: an
    AG Grid Community table with sorting and filtering, plus a built in vanilla JS table that groups
-   rows with counts and subtotals (one click away, and automatic when the CDN cannot load). The audit trail is append only, hash chained, and
+   rows with counts and subtotals (one click away, and automatic if the grid cannot load). The audit trail is append only, hash chained, and
    reverified on every render, with expandable before and after states.
 
 ## Features That Work Today
@@ -38,11 +38,11 @@ checks its work? The console answers it with four connected surfaces.
 - A deterministic 0 to 100 risk score with visible signals (base, tier adjust, amount penalty,
   velocity penalty, hit penalty).
 - An approval queue with approve and reject actions and a clearly labeled simulated checkout step.
-- An AG Grid Community v32 ledger (loaded from the jsDelivr CDN) with sortable columns, text and
+- An AG Grid Community v32 ledger (vendored locally) with sortable columns, text and
   number filters, pagination, and keyboard navigation. Row grouping is an AG Grid Enterprise
   feature, so grouping lives in the built in table instead.
 - A built in table, one click away through the Grouped Table toggle and used automatically when
-  the AG Grid CDN is unreachable, that keeps
+  the AG Grid assets cannot load, that keeps
   sorting, text and status filters, and grouped sections with row counts and amount subtotals.
 - An append only audit trail with FNV 1a hash chaining, chain verification, and before and after
   state diffs per entry.
@@ -105,15 +105,15 @@ every label in the UI says simulated, because it is.
 
 ## Running Locally
 
-The app is a static single page app with zero build step and zero dependencies to install. Serve
-it over HTTP so the ES modules and the AG Grid CDN load:
+The app is a static single page app with zero build step and zero runtime network dependencies. Serve
+it over HTTP so the ES modules and the local AG Grid assets load:
 
 ```
 python3 -m http.server 8080
 # then open http://localhost:8080
 ```
 
-Without network access, the AG Grid script fails to load and the built in fallback table renders
+If the AG Grid script fails to load, the built in fallback table renders
 the ledger automatically. Everything else works offline.
 
 Run the tests with Node 18 or newer (no install step, no network):
@@ -157,7 +157,7 @@ off the page and no network request is made.
 
 ```
 agentpay/
-  index.html              Single page app entry, semantic sections, AG Grid CDN tags
+  index.html              Single page app entry, semantic sections, local AG Grid asset tags
   styles.css              Design system: one dark palette, system font stack, responsive
   package.json            Module type and test script only, zero dependencies
   LICENSE                 MIT
@@ -170,7 +170,7 @@ agentpay/
     checkout.js           Simulated checkout stub and the sandbox wiring point
     data.js               Synthetic seed policies, ledger rows and audit entries
     format.js             Shared formatting and escaped HTML helpers
-    table-fallback.js     Built in ledger table for when the CDN is unreachable
+    table-fallback.js     Built in ledger table for when the grid cannot load
     analytics.js          Policy, velocity, ledger, agent and decision verification layer
     spend-lab.js          Integer cent attack lab: 6 attacks against 5 spending policies
     report.js             Checksummed audit export (JSON, CSV, Markdown) and #ap= bookmarks
