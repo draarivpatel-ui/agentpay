@@ -689,6 +689,7 @@ function initLedger() {
   try {
     if (agGrid) {
       mountAgGrid(wrap, agGrid);
+      renderLedgerPrint();
       status.textContent = 'Ledger rendered with the locally vendored AG Grid Community. Sort and filter any column, or switch to the grouped table.';
       if (toggle) {
         toggle.hidden = false;
@@ -716,7 +717,27 @@ function initLedger() {
   mountTable(wrap);
 }
 
+
+function ledgerPrintValue(row, col) {
+  const value = row[col.key];
+  if (col.kind === 'ts') return fmtTs(value);
+  if (col.kind === 'money') return fmtMoney(value);
+  if (col.kind === 'hits') return hitsLabel(value);
+  return String(value == null ? '' : value);
+}
+
+function renderLedgerPrint() {
+  const host = $('ledger-print');
+  if (!host) return;
+  const head = LEDGER_COLUMNS.map((col) => '<th>' + esc(col.label) + '</th>').join('');
+  const body = rowsSorted().map((row) => (
+    '<tr>' + LEDGER_COLUMNS.map((col) => '<td>' + esc(ledgerPrintValue(row, col)) + '</td>').join('') + '</tr>'
+  )).join('');
+  host.innerHTML = '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+}
+
 function refreshLedger() {
+  renderLedgerPrint();
   if (state.usingAgGrid && state.gridApi) {
     const data = rowsSorted();
     if (typeof state.gridApi.setGridOption === 'function') {

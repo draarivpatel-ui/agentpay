@@ -59,9 +59,9 @@ test('DOM Smoke 07: heading hierarchy in index.html never skips levels', () => {
   }
 });
 
-test('DOM Smoke 08: all 64 id attributes in index.html are unique', () => {
+test('DOM Smoke 08: all 65 id attributes in index.html are unique', () => {
   const ids = [...indexHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(ids.length, 64);
+  assert.equal(ids.length, 65);
   const uniqueIds = new Set(ids);
   assert.equal(uniqueIds.size, ids.length, 'Duplicate IDs found in index.html');
 });
@@ -242,6 +242,9 @@ test('DOM Smoke 28: print CSS declares page margins and hides every interactive 
     assert.ok(printBlock[1].includes(token), 'print CSS hides ' + token);
   }
   assert.match(printBlock[1], /display:\s*none\s*!important/);
+  assert.match(indexHtml, /id="ledger-print"/);
+  assert.match(appJs, /function renderLedgerPrint\(\)/);
+  assert.match(printBlock[1], /\.ledger-print[\s\S]*?display:\s*block\s*!important/);
 });
 
 test('DOM Smoke 29: print CSS keeps cards, panels and rows away from page breaks', () => {

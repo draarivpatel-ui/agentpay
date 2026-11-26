@@ -1717,9 +1717,23 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
     opacity: 1 !important;
     transform: none !important;
   }
-  .grid-wrap {
-    height: auto;
-    overflow: visible;
+  .grid-wrap,
+  .ledger-bar {
+    display: none !important;
+  }
+  .ledger-print {
+    display: block !important;
+  }
+  .ledger-print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.5pt;
+  }
+  .ledger-print th,
+  .ledger-print td {
+    padding: 3pt 4pt;
+    border-bottom: 0.5pt solid #999;
+    text-align: left;
   }
   [class*="card" i],
   [class*="panel" i],
@@ -1747,6 +1761,9 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
   align-items: center;
   justify-content: center;
 }
+
+
+.ledger-print { display: none; }
 
 /* Verification telemetry additions */
 .sr-only {
