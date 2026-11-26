@@ -60,7 +60,7 @@ checks its work? The console answers it with four connected surfaces.
 - A Verification Telemetry section computing deterministic checks in the browser: an 800 case
   policy invariant sweep, sliding window boundary proofs, an audit chain tamper test, seeded agent
   determinism and an exhaustive decision matrix, with a JSON export.
-- 474 passing tests across 13 test files, all offline.
+- 477 passing tests across 13 test files, all offline.
 
 ## How The Risk Engine Decides
 

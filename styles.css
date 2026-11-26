@@ -18,7 +18,7 @@
   /* Text */
   --text: oklch(0.94 0.008 240);
   --muted: oklch(0.74 0.015 245);
-  --faint: oklch(0.62 0.018 248);
+  --faint: oklch(0.70 0.015 245);
   /* Accent and decision tones */
   --accent: oklch(0.80 0.135 82);
   --accent-bright: oklch(0.86 0.115 86);
@@ -239,6 +239,7 @@ section[id], main[id] { scroll-margin-top: 86px; }
   font-weight: 650;
   font-size: 1.05rem;
   letter-spacing: -0.01em;
+  min-height: 44px;
 }
 
 .brand-mark { display: block; border-radius: 6px; }
@@ -259,6 +260,10 @@ section[id], main[id] { scroll-margin-top: 86px; }
   position: relative;
   color: var(--muted);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 7px 12px;
   font-size: 0.92rem;
   white-space: nowrap;
@@ -587,6 +592,19 @@ section[id], main[id] { scroll-margin-top: 86px; }
 
 .stack { display: grid; gap: 12px; margin-top: 20px; }
 
+
+/* WCAG target-size floor: every explicit control is at least 44 by 44 CSS px. */
+button,
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+summary {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.switch { min-height: 44px; }
+
 /* ---------- Buttons, fields, switch ---------- */
 
 .btn {
@@ -643,7 +661,7 @@ section[id], main[id] { scroll-margin-top: 86px; }
 .field input,
 .field select {
   background: var(--ink-1);
-  border: 1px solid var(--line);
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   color: var(--text);
   padding: 9px 12px;
@@ -1518,6 +1536,10 @@ footer {
 .footer-links { display: flex; gap: 20px; }
 
 .footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--muted);
   text-decoration: none;
   border-bottom: 1px solid var(--line);
@@ -1667,6 +1689,10 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
 
 /* ---------- Print ---------- */
 
+@page {
+  margin: 12mm;
+}
+
 @media print {
   body {
     background: var(--text);
@@ -1678,7 +1704,12 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
   .add-policy,
   .queue-actions,
   .ledger-bar button,
-  .p-ctl {
+  .p-ctl,
+  nav,
+  button,
+  input,
+  select,
+  textarea {
     display: none !important;
   }
   html.js [data-reveal],
@@ -1690,6 +1721,31 @@ html.js [data-reveal="stagger"].is-in > *:nth-child(n+5) { transition-delay: 280
     height: auto;
     overflow: visible;
   }
+  [class*="card" i],
+  [class*="panel" i],
+  .block,
+  .bracket,
+  .policy-row,
+  .ticket,
+  .audit-item,
+  .selftest-item,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+
+.grid-wrap .ag-paging-panel .ag-wrapper,
+.grid-wrap .ag-paging-panel .ag-picker-field,
+.grid-wrap .ag-paging-panel .ag-paging-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.grid-wrap .ag-paging-panel .ag-wrapper,
+.grid-wrap .ag-paging-panel .ag-paging-button {
+  align-items: center;
+  justify-content: center;
 }
 
 /* Verification telemetry additions */

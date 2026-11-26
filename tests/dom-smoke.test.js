@@ -232,3 +232,33 @@ test('DOM Smoke 27: active script, stylesheet and image assets resolve locally o
     }
   }
 });
+
+
+test('DOM Smoke 28: print CSS declares page margins and hides every interactive control', () => {
+  assert.match(stylesCss, /@page\s*\{[\s\S]*?margin:\s*12mm/);
+  const printBlock = stylesCss.match(/@media\s+print\s*\{([\s\S]*?)\n\}/);
+  assert.ok(printBlock, 'print media block exists');
+  for (const token of ['nav', 'button', 'input', 'select', 'textarea']) {
+    assert.ok(printBlock[1].includes(token), 'print CSS hides ' + token);
+  }
+  assert.match(printBlock[1], /display:\s*none\s*!important/);
+});
+
+test('DOM Smoke 29: print CSS keeps cards, panels and rows away from page breaks', () => {
+  assert.match(stylesCss, /\[class\*="card" i\][\s\S]*?break-inside:\s*avoid/);
+  assert.match(stylesCss, /\[class\*="panel" i\][\s\S]*?break-inside:\s*avoid/);
+  assert.match(stylesCss, /tr[\s\S]*?break-inside:\s*avoid/);
+  assert.match(stylesCss, /page-break-inside:\s*avoid/);
+});
+
+test('DOM Smoke 30: touch targets and control boundaries meet the audit floor', () => {
+  assert.match(stylesCss, /button,[\s\S]*?min-width:\s*44px/);
+  assert.match(stylesCss, /button,[\s\S]*?min-height:\s*44px/);
+  assert.match(stylesCss, /select,[\s\S]*?min-width:\s*44px/);
+  assert.match(stylesCss, /\.brand[\s\S]*?min-height:\s*44px/);
+  assert.match(stylesCss, /\.topnav a[\s\S]*?min-height:\s*44px/);
+  assert.match(stylesCss, /\.field input,[\s\S]*?\.field select[\s\S]*?border:\s*1px solid var\(--muted\)/);
+  assert.match(stylesCss, /--faint:\s*oklch\(0\.70/);
+  assert.match(stylesCss, /ag-paging-panel[\s\S]*?min-height:\s*44px/);
+  assert.match(stylesCss, /\.footer-links a[\s\S]*?min-height:\s*44px/);
+});
