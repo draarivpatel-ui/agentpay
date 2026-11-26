@@ -139,3 +139,21 @@ test('an entry carrying an injected extra field fails verification', () => {
   const tampered = [{ ...chain[0], smuggled: 'extra' }];
   assert.equal(verifyChain(tampered), false);
 });
+
+test('verifyChain fails closed instead of throwing on unserializable corruption', () => {
+  const circular = {
+    seq: 1,
+    ts: 1000,
+    actor: 'owner',
+    action: 'decision.approved',
+    entity: 'proposal:prop-1',
+    before: null,
+    after: null,
+    prevHash: 'genesis',
+    hash: 'deadbeef'
+  };
+  circular.after = circular;
+  assert.equal(verifyChain([circular]), false);
+  const biginted = { ...circular, after: 1n };
+  assert.equal(verifyChain([biginted]), false);
+});

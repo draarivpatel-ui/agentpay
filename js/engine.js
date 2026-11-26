@@ -33,6 +33,7 @@ export function isWholeCentAmount(value) {
   if (!isFiniteNumber(value)) return false;
   const scaled = value * 100;
   const rounded = Math.round(scaled);
+  if (!Number.isSafeInteger(rounded)) return false;
   const tolerance = Math.max(1e-9, Math.abs(scaled) * Number.EPSILON * 8);
   return Math.abs(scaled - rounded) <= tolerance;
 }

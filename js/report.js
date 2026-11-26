@@ -15,12 +15,38 @@ import { POLICY_IDS, ATTACK_IDS, ATTACKS, centsUsd, minuteClock, DAY_MINUTES } f
 // ---------------------------------------------------------------
 
 // Stable stringify: object keys sorted at every level, so the same report
-// always hashes identically regardless of key insertion order.
+// always hashes identically regardless of key insertion order. Primitive
+// omission follows JSON.stringify: undefined object fields disappear and
+// undefined array entries become null.
 export function canonicalJson(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
-  const keys = Object.keys(value).sort();
-  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson(value[k])).join(',') + '}';
+  const active = new Set();
+  function encode(item) {
+    if (item === null || typeof item === 'number' || typeof item === 'boolean' || typeof item === 'string') {
+      return JSON.stringify(item);
+    }
+    if (item === undefined || typeof item === 'function' || typeof item === 'symbol') return undefined;
+    if (typeof item === 'bigint') throw new TypeError('Canonical JSON Cannot Encode BigInt');
+    if (typeof item !== 'object') return JSON.stringify(item);
+    if (active.has(item)) throw new TypeError('Canonical JSON Input Must Be Acyclic');
+    active.add(item);
+    try {
+      if (Array.isArray(item)) {
+        return '[' + item.map((entry) => {
+          const encoded = encode(entry);
+          return encoded === undefined ? 'null' : encoded;
+        }).join(',') + ']';
+      }
+      const parts = [];
+      for (const key of Object.keys(item).sort()) {
+        const encoded = encode(item[key]);
+        if (encoded !== undefined) parts.push(JSON.stringify(key) + ':' + encoded);
+      }
+      return '{' + parts.join(',') + '}';
+    } finally {
+      active.delete(item);
+    }
+  }
+  return encode(value);
 }
 
 // ---------------------------------------------------------------
@@ -69,9 +95,11 @@ const REASON_LABELS = {
   'idempotency.replay': 'Idempotency Key Reused',
   'session.revoked': 'Session Revoked',
   'intake.malformed': 'Malformed Attempt',
-  'intake.cents': 'Non Integer Cents',
+  'intake.cents': 'Invalid Cent Amount',
   'intake.key': 'Missing Idempotency Key',
-  'intake.minute': 'Missing Minute'
+  'intake.minute': 'Missing Minute',
+  'intake.merchant': 'Missing Merchant',
+  'intake.session': 'Missing Session'
 };
 
 export function reasonLabel(reason) {

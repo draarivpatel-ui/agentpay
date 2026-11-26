@@ -470,3 +470,14 @@ test('RPT 086: encodeBookmark is deterministic', () => {
   const s = { policy: 'velocity-daily', attack: 'overflow' };
   assert.equal(encodeBookmark(s), encodeBookmark(s));
 });
+
+test('RPT 087: canonicalJson follows JSON omission and array null semantics', () => {
+  assert.equal(canonicalJson({ a: undefined, b: 1 }), '{"b":1}');
+  assert.equal(canonicalJson([undefined, 2]), '[null,2]');
+});
+
+test('RPT 088: canonicalJson rejects circular input with a type error', () => {
+  const circular = { a: 1 };
+  circular.self = circular;
+  assert.throws(() => canonicalJson(circular), TypeError);
+});

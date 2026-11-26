@@ -220,3 +220,15 @@ test('DOM Smoke 26: runAgent generates deterministic proposal batches matching s
     assert.deepEqual(batch1, batch2);
   }
 });
+
+test('DOM Smoke 27: active script, stylesheet and image assets resolve locally or inline', () => {
+  const uncommented = indexHtml.replace(/<!--[\s\S]*?-->/g, '');
+  const refs = [...uncommented.matchAll(/<(?:script|link|img)\b[^>]*(?:src|href)="([^"]+)"/gi)].map((m) => m[1]);
+  assert.ok(refs.length >= 5);
+  for (const ref of refs) {
+    assert.equal(/^https?:\/\//i.test(ref), false, 'remote active asset ' + ref);
+    if (!ref.startsWith('data:') && !ref.startsWith('#')) {
+      assert.ok(fs.existsSync(path.join(repoRoot, ref)), 'missing local asset ' + ref);
+    }
+  }
+});

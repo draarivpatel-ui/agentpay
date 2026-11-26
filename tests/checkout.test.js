@@ -31,3 +31,7 @@ test('createCheckout rejects invalid receipt and proposal timestamps', () => {
   assert.throws(() => createCheckout(proposal(), NaN), /timestamp/i);
   assert.throws(() => createCheckout(proposal({ ts: Infinity }), 123), /timestamp/i);
 });
+
+test('createCheckout rejects amounts whose cents are not safe integers', () => {
+  assert.throws(() => createCheckout(proposal({ amount: 1e15 }), 123), /whole cents/i);
+});

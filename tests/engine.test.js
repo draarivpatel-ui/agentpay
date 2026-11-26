@@ -250,3 +250,9 @@ test('normalizePolicy rejects fractional cent money limits', () => {
   assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 10.004 }), /Whole Cents/);
   assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 100, maxSpendPerWindow: 20.001 }), /Whole Cents/);
 });
+
+test('money inputs reject amounts whose cents are not safe integers', () => {
+  assert.throws(() => normalizeProposal(proposal({ amount: 1e15 })), /Whole Cents/);
+  assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 1e15 }), /Whole Cents/);
+  assert.throws(() => normalizePolicy({ name: 'X', maxAmount: 100, maxSpendPerWindow: 1e15 }), /Whole Cents/);
+});

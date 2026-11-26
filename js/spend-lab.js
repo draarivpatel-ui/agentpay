@@ -358,7 +358,7 @@ export function evaluateAttempt(policy, attempt, ctx) {
   if (!attempt || typeof attempt !== 'object') {
     return { decision: 'blocked', reasons: ['intake.malformed'] };
   }
-  if (!Number.isInteger(attempt.cents) || attempt.cents <= 0) {
+  if (!Number.isSafeInteger(attempt.cents) || attempt.cents <= 0) {
     return { decision: 'blocked', reasons: ['intake.cents'] };
   }
   if (typeof attempt.key !== 'string' || attempt.key === '') {
@@ -366,6 +366,12 @@ export function evaluateAttempt(policy, attempt, ctx) {
   }
   if (!Number.isInteger(attempt.minute) || attempt.minute < 0 || attempt.minute >= DAY_MINUTES) {
     return { decision: 'blocked', reasons: ['intake.minute'] };
+  }
+  if (typeof attempt.merchantId !== 'string' || attempt.merchantId.trim() === '') {
+    return { decision: 'blocked', reasons: ['intake.merchant'] };
+  }
+  if (typeof attempt.sessionId !== 'string' || attempt.sessionId.trim() === '') {
+    return { decision: 'blocked', reasons: ['intake.session'] };
   }
 
   // The scenario minute is the single source of time truth. The ts field is

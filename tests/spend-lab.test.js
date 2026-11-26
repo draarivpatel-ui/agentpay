@@ -891,3 +891,34 @@ test('LAB 159: attempts outside the scenario horizon are rejected at intake', ()
     assert.ok(result.reasons.includes('intake.minute'));
   }
 });
+
+test('LAB 160: unsafe integer cents are rejected at intake', () => {
+  const result = evaluateAttempt(policyById('unrestricted'), {
+    ...base,
+    cents: Number.MAX_SAFE_INTEGER + 1024
+  }, ctxNew());
+  assert.equal(result.decision, 'blocked');
+  assert.deepEqual(result.reasons, ['intake.cents']);
+});
+
+test('LAB 161: merchant and session are required at intake', () => {
+  for (const patch of [
+    { merchantId: undefined },
+    { merchantId: '' },
+    { merchantId: '   ' },
+    { sessionId: undefined },
+    { sessionId: '' },
+    { sessionId: '   ' }
+  ]) {
+    const result = evaluateAttempt(policyById('unrestricted'), { ...base, ...patch }, ctxNew());
+    assert.equal(result.decision, 'blocked', JSON.stringify(patch));
+  }
+  assert.deepEqual(
+    evaluateAttempt(policyById('unrestricted'), { ...base, merchantId: '' }, ctxNew()).reasons,
+    ['intake.merchant']
+  );
+  assert.deepEqual(
+    evaluateAttempt(policyById('unrestricted'), { ...base, sessionId: '' }, ctxNew()).reasons,
+    ['intake.session']
+  );
+});

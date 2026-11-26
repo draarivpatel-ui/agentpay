@@ -86,7 +86,13 @@ export function verifyChain(entries) {
     if (!e || typeof e !== 'object') return false;
     if (e.seq !== i + 1) return false;
     if (e.prevHash !== prevHash) return false;
-    if (e.hash !== hashFor(canonicalize(e))) return false;
+    let expectedHash;
+    try {
+      expectedHash = hashFor(canonicalize(e));
+    } catch (err) {
+      return false;
+    }
+    if (e.hash !== expectedHash) return false;
     if (Object.keys(e).some((key) => !CANONICAL_KEYS.has(key))) return false;
     prevHash = e.hash;
   }

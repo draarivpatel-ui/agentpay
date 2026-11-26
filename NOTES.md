@@ -93,7 +93,7 @@ is 0.05 seconds against the 30 second cap, and no test touches the network.
 ```
 agentpay/
   index.html              Single page app entry, semantic sections, local AG Grid asset tags
-  styles.css              Design system: one dark palette, system font stack, responsive
+  styles.css              Design system: one dark palette, vendored font stack, responsive
   package.json            Module type and test script only, zero dependencies
   LICENSE                 MIT
   README.md
