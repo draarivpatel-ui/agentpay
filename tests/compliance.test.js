@@ -78,9 +78,9 @@ test('COMPLIANCE 05: required documents and modules exist', () => {
   }
 });
 
-test('COMPLIANCE 06: package.json declares the tests directory with zero dependencies', () => {
+test('COMPLIANCE 06: package.json declares test discovery with zero dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.scripts.test, 'node --test tests/');
+  assert.equal(pkg.scripts.test, 'node --test');
   assert.deepEqual(pkg.dependencies || {}, {});
 });
 
