@@ -122,7 +122,7 @@ Run the tests with Node 18 or newer (no install step, no network):
 npm test
 ```
 
-Which runs `node --test tests/`. 474 passing tests across 13 suites: engine, risk, velocity,
+Which runs `npm test`. 474 passing tests across 13 suites: engine, risk, velocity,
 ledger, agent, checkout and dom-smoke, plus `tests/analytics.test.js` (26 tests over the verification
 layer), `tests/compliance.test.js` (10 tests locking the no-dash, no-model-attribution,
 no-private-detail and doc consistency rules), `tests/sha256.test.js` (43 tests of FIPS 180-4
